@@ -1383,6 +1383,7 @@
       .tag-sang { background: var(--accent-soft); color: var(--accent-strong); border-color: var(--line); }
       .tag-pickup { background: var(--paid-bg); color: var(--paid-ink); border-color: var(--paid-line); }
       .tag-bep { background: var(--unknown-bg); color: var(--unknown-ink); border-color: var(--unknown-line); }
+      .tag-trua { background: var(--paid-bg); color: var(--accent-strong); border-color: var(--paid-line); }
       .k-name {
         margin-top: 3px;
         font-size: 17px;
@@ -2158,6 +2159,7 @@
               <div class="grp-row" role="group" aria-label="Loại đơn">
                 <button type="button" class="grp-btn on" data-grp="sang">Giao sáng</button>
                 <button type="button" class="grp-btn" data-grp="pickup">Pick up</button>
+                <button type="button" class="grp-btn" data-grp="trua">Giao trưa</button>
                 <button type="button" class="grp-btn" data-grp="bep">Bếp giao</button>
               </div>
             </div>
@@ -4069,7 +4071,7 @@
           });
           return {
             id: "web-" + o.id,
-            grp: String(o.method || "").toLowerCase() === "delivery" ? "GIAO SÁNG" : "PICK UP",
+            grp: String(o.method || "").toLowerCase() === "delivery" ? (String(o.shift || "").indexOf("Trưa") === 0 ? "GIAO TRƯA" : "GIAO SÁNG") : "PICK UP",
             label: "Order app #" + o.id + " — " + (o.customer_name || "Đơn online"),
             name: o.customer_name || "",
             note: "",
@@ -4120,7 +4122,7 @@
         function kitchenSettlement(dayStr) {
           var orders = settlementOrders(dayStr);
           var groups = {};
-          ["sang", "pickup", "bep"].forEach(function (k) {
+          ["sang", "pickup", "bep", "trua"].forEach(function (k) {
             groups[k] = { rows: [], portions: 0, monLe: 0, anhTra: 0, tiemNo: 0, feesReturned: 0, anhEq: 0, shopEq: 0, trays: 0, trayDue: 0, nameOrder: [], nameTotals: {}, breakdown: "" };
           });
           orders.forEach(function (o) {
@@ -4214,7 +4216,7 @@
                $290 instead of $300 until this fallback landed,
                Chris 2026-11-10 "em cộng vô"). */
             var fee = 0;
-            if (gkey === "bep" || (isSat && gkey === "sang")) {
+            if (gkey === "bep" || gkey === "trua" || (isSat && gkey === "sang")) {
               fee = parseShipFee(o.note);
               if (!fee) {
                 var lmFee = /Đơn online #(\d+)/i.exec(String(o.note || "")) ||
@@ -4304,7 +4306,7 @@
             g.anhTra += anhTra;
             g.tiemNo += tiemNo;
           });
-          ["sang", "pickup", "bep"].forEach(function (k) {
+          ["sang", "pickup", "bep", "trua"].forEach(function (k) {
             var g = groups[k];
             g.breakdown = g.nameOrder.map(function (key) {
               return g.nameTotals[key].qty + " " + g.nameTotals[key].name;
@@ -4331,7 +4333,7 @@
           }
           var showML = g.monLe > 0;
           var showTray = g.trays > 0;
-          var showFee = kind !== "pickup" && g.rows.some(function (r) { return (kind === "bep" ? r.fee : r.feeDisp) > 0; });
+          var showFee = kind !== "pickup" && g.rows.some(function (r) { return ((kind === "bep" || kind === "trua") ? r.fee : r.feeDisp) > 0; });
           /* A giao sáng table with any shop-paid row needs the
              pick up money columns (Trả / Anh trả tiệm / Tiệm nợ anh)
              — the single "Trả tiệm" column cannot show money the
@@ -4364,7 +4366,7 @@
             if (showML) tr.appendChild(el("td", "num", r.monLe > 0 ? fmtMoney(r.monLe) : "—"));
             if (showFee) {
               var feeTxt = "—";
-              if (kind === "bep") {
+              if (kind === "bep" || kind === "trua") {
                 if (r.fee > 0) feeTxt = fmtMoney(r.fee) + (r.payee === "shop" ? " (tiệm giữ)" : "");
               } else if (r.feeDisp > 0) {
                 feeTxt = fmtMoney(r.feeDisp);
@@ -4389,7 +4391,7 @@
           if (showML) ftr.appendChild(el("td", "num", dualCol ? "—" : fmtMoney(g.monLe)));
           if (showFee) {
             var feeSum = 0;
-            g.rows.forEach(function (r) { feeSum += (kind === "bep" ? r.fee : r.feeDisp) || 0; });
+            g.rows.forEach(function (r) { feeSum += ((kind === "bep" || kind === "trua") ? r.fee : r.feeDisp) || 0; });
             ftr.appendChild(el("td", "num", feeSum > 0 ? fmtMoney(feeSum) : "—"));
           }
           if (dualCol) {
@@ -4402,7 +4404,7 @@
           tfoot.appendChild(ftr);
           table.appendChild(tfoot);
           block.appendChild(table);
-          if (kind === "bep" && g.feesReturned > 0) {
+          if ((kind === "bep" || kind === "trua") && g.feesReturned > 0) {
             block.appendChild(el("div", "totals-sub kt-fee-total", "Tổng phí giao trả tiệm: " + fmtMoney(g.feesReturned)));
           }
           return block;
@@ -4417,13 +4419,14 @@
           ktBody.appendChild(buildSettleTable("Bảng 1 — Giao hàng", groups.sang, "sang"));
           ktBody.appendChild(buildSettleTable("Bảng 2 — Pick up", groups.pickup, "pickup"));
           ktBody.appendChild(buildSettleTable("Bảng 3 — Bếp giao", groups.bep, "bep"));
-          var a = groups.sang.anhTra + groups.pickup.anhTra + groups.bep.anhTra;
-          var b = groups.sang.tiemNo + groups.pickup.tiemNo + groups.bep.tiemNo;
-          var aEq = groups.sang.anhEq + groups.pickup.anhEq + groups.bep.anhEq;
-          var bEq = groups.sang.shopEq + groups.pickup.shopEq + groups.bep.shopEq;
-          var feesTotal = groups.sang.feesReturned + groups.pickup.feesReturned + groups.bep.feesReturned;
-          var traysTotal = groups.sang.trays + groups.pickup.trays + groups.bep.trays;
-          var trayDueTotal = groups.sang.trayDue + groups.pickup.trayDue + groups.bep.trayDue;
+          ktBody.appendChild(buildSettleTable("Bảng 4 — Giao trưa", groups.trua, "trua"));
+          var a = groups.sang.anhTra + groups.pickup.anhTra + groups.bep.anhTra + groups.trua.anhTra;
+          var b = groups.sang.tiemNo + groups.pickup.tiemNo + groups.bep.tiemNo + groups.trua.tiemNo;
+          var aEq = groups.sang.anhEq + groups.pickup.anhEq + groups.bep.anhEq + groups.trua.anhEq;
+          var bEq = groups.sang.shopEq + groups.pickup.shopEq + groups.bep.shopEq + groups.trua.shopEq;
+          var feesTotal = groups.sang.feesReturned + groups.pickup.feesReturned + groups.bep.feesReturned + groups.trua.feesReturned;
+          var traysTotal = groups.sang.trays + groups.pickup.trays + groups.bep.trays + groups.trua.trays;
+          var trayDueTotal = groups.sang.trayDue + groups.pickup.trayDue + groups.bep.trayDue + groups.trua.trayDue;
           var net = el("div", "kt-net");
           net.appendChild(el("div", "totals-label", "Tổng kết ngày"));
           net.appendChild(el("div", "totals-big", "Tổng anh trả tiệm: " + fmtPhan(aEq) + " phần × $8" + (traysTotal > 0 ? " + " + traysTotal + " tray (" + fmtMoney(trayDueTotal) + ")" : "") + (feesTotal > 0 ? " + phí giao " + fmtMoney(feesTotal) : "") + " = " + fmtMoney(a)));
@@ -5233,8 +5236,9 @@
 
         function grpInfo(grp) {
           var g = String(grp || "").toLowerCase();
-          if (g.indexOf("pick") !== -1) return { key: "pickup", heading: "PICK UP", tagClass: "tag-pickup", rank: 1 };
-          if (g.indexOf("bep") !== -1 || g.indexOf("bếp") !== -1) return { key: "bep", heading: "BẾP GIAO", tagClass: "tag-bep", rank: 2 };
+          if (g.indexOf("pick") !== -1) return { key: "pickup", heading: "PICK UP", tagClass: "tag-pickup", rank: 2 };
+          if (g.indexOf("trưa") !== -1 || g.indexOf("trua") !== -1) return { key: "trua", heading: "GIAO TRƯA", tagClass: "tag-trua", rank: 1 };
+          if (g.indexOf("bep") !== -1 || g.indexOf("bếp") !== -1) return { key: "bep", heading: "BẾP GIAO", tagClass: "tag-bep", rank: 3 };
           return { key: "sang", heading: "GIAO SÁNG", tagClass: "tag-sang", rank: 0 };
         }
 
@@ -6211,6 +6215,7 @@
              thì hiện tất cả các nhóm như cũ. */
           var K_GROUPS = [
             { key: "sang", icon: "🚗", title: "Giao Hàng" },
+            { key: "trua", icon: "🌤️", title: "Giao Trưa" },
             { key: "pickup", icon: "🧺", title: "Pick Up" },
             { key: "bep", icon: "🌙", title: "Bếp Giao" }
           ];
@@ -7294,7 +7299,7 @@
         var entryError = document.getElementById("entryError");
         var entrySaveBtn = document.getElementById("entrySaveBtn");
         var grpBtns = Array.prototype.slice.call(entryForm.querySelectorAll(".grp-btn"));
-        var ENTRY_GRP_LABELS = { sang: "GIAO SÁNG", pickup: "PICK UP", bep: "BẾP GIAO" };
+        var ENTRY_GRP_LABELS = { sang: "GIAO SÁNG", trua: "GIAO TRƯA", pickup: "PICK UP", bep: "BẾP GIAO" };
         var PICKUP_PLACE = "Pick up: 14131 Roxanne Dr, Westminster";
         var entryGrp = "sang";
 
@@ -7549,6 +7554,7 @@
           var g = String(d.grp || "").toLowerCase();
           var mapped = "sang";
           if (g.indexOf("pick") !== -1) mapped = "pickup";
+          else if (g.indexOf("trưa") !== -1 || g.indexOf("trua") !== -1) mapped = "trua";
           else if (g.indexOf("bep") !== -1 || g.indexOf("bếp") !== -1) mapped = "bep";
           setEntryGrp(mapped);
           if (trimStr(d.name)) entryName.value = String(d.name);
@@ -7832,7 +7838,7 @@
    quay lai app / moi 5 phut, trang tu kiem tra version.json tren
    server — neu server co ban moi hon ban dang chay thi tu load
    lai 1 lan. Dien thoai khong con giu ban cu. */
-window.__BUILD__ = "20261129-1731";
+window.__BUILD__ = "20261130-1255";
 (function () {
   var KEY = "build-reloaded-for";
   function check() {

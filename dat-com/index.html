@@ -597,11 +597,12 @@
                   <input type="text" id="inAddress" autocomplete="street-address" placeholder="Số nhà, đường, thành phố" />
                   <div class="err">Vui lòng nhập địa chỉ giao hàng.</div>
                 </div>
-                <div class="fee-note">⏰ Ca Sáng 9–11am: chốt đơn 10:00 tối hôm trước · Ca Tối 7–9pm: chốt đơn 4:00 chiều cùng ngày.<br />🚗 Bên mình chỉ giao trong vòng tối đa 10 miles từ tiệm ạ.</div>
+                <div class="fee-note">⏰ Ca Sáng 9–11am: chốt đơn 10:00 tối hôm trước · Ca Trưa 11am–2pm: chốt đơn 10:00 sáng cùng ngày · Ca Tối 7–9pm: chốt đơn 4:00 chiều cùng ngày.<br />🚗 Bên mình chỉ giao trong vòng tối đa 10 miles từ tiệm ạ.</div>
                 <div class="field">
                   <label>Ca giao</label>
                   <div class="radio-group" style="margin-bottom:6px;">
                     <label class="radio-opt"><input type="radio" name="shift" value="Sáng 9–11am" checked /> Sáng 9–11am</label>
+                    <label class="radio-opt"><input type="radio" name="shift" value="Trưa 11am–2pm" /> Trưa 11am–2pm</label>
                     <label class="radio-opt"><input type="radio" name="shift" value="Tối 7–9pm" /> Tối 7–9pm</label>
                   </div>
                   <div class="form-alert" id="shiftAlert"></div>
@@ -1094,7 +1095,7 @@
         }
       }
 
-      var checkoutBlocked = false; // true khi cutoff chặn cả 2 ca của đơn trong giỏ
+      var checkoutBlocked = false; // true khi cutoff chặn cả 3 ca của đơn trong giỏ
       function updateSubmitState() {
         var btn = $("submitBtn");
         if (!btn) return;
@@ -1111,8 +1112,8 @@
       }
 
       /* ===== Giờ chốt đơn theo ca (giờ Los Angeles) =====
-         Ca Sáng 9–11am: chốt 10:00 PM ngày hôm trước · Ca Tối 7–9pm: chốt 4:00 PM cùng ngày.
-         Một ngày chỉ khóa hẳn khi CẢ 2 ca đã qua chốt. Pick up không áp cutoff. */
+         Ca Sáng 9–11am: chốt 10:00 PM ngày hôm trước · Ca Trưa 11am–2pm: chốt 10:00 AM cùng ngày · Ca Tối 7–9pm: chốt 4:00 PM cùng ngày.
+         Một ngày chỉ khóa hẳn khi CẢ 3 ca đã qua chốt. Pick up không áp cutoff. */
       function laNowParts() {
         try {
           var fmt = new Intl.DateTimeFormat("en-US", {
@@ -1143,6 +1144,10 @@
       function morningClosed(dateStr) { /* quá 10:00 PM hôm trước */
         var p = dayParts(dateStr);
         return laNowMin() >= Date.UTC(p.y, p.mo - 1, p.d - 1, 22, 0) / 60000;
+      }
+      function middayClosed(dateStr) { /* quá 10:00 AM cùng ngày */
+        var p = dayParts(dateStr);
+        return laNowMin() >= Date.UTC(p.y, p.mo - 1, p.d, 10, 0) / 60000;
       }
       function eveningClosed(dateStr) { /* quá 4:00 PM cùng ngày */
         var p = dayParts(dateStr);
@@ -1265,9 +1270,11 @@
         var html = "";
 
         if (dayLocked(day.date)) {
-          html += '<div class="cutoff-banner">⛔ ' + day.wd + ' ' + day.dm + ' đã qua giờ nhận đơn — cả 2 ca đều đã chốt (Ca Sáng chốt 10:00 tối hôm trước · Ca Tối chốt 4:00 chiều cùng ngày). Bạn chọn ngày khác giúp tiệm nhé.</div>';
+          html += '<div class="cutoff-banner">⛔ ' + day.wd + ' ' + day.dm + ' đã qua giờ nhận đơn — cả 3 ca đều đã chốt (Ca Sáng chốt 10:00 tối hôm trước · Ca Trưa chốt 10:00 sáng cùng ngày · Ca Tối chốt 4:00 chiều cùng ngày). Bạn chọn ngày khác giúp tiệm nhé.</div>';
+        } else if (morningClosed(day.date) && middayClosed(day.date)) {
+          html += '<div class="cutoff-banner info">⏰ Ca Sáng và Ca Trưa của ' + day.wd + ' ' + day.dm + ' đã chốt đơn — ngày này chỉ còn nhận đơn cho Ca Tối 7–9pm.</div>';
         } else if (morningClosed(day.date)) {
-          html += '<div class="cutoff-banner info">⏰ Ca Sáng của ' + day.wd + ' ' + day.dm + ' đã chốt đơn (10:00 tối hôm trước) — ngày này chỉ còn nhận đơn cho Ca Tối 7–9pm.</div>';
+          html += '<div class="cutoff-banner info">⏰ Ca Sáng của ' + day.wd + ' ' + day.dm + ' đã chốt đơn (10:00 tối hôm trước) — ngày này còn nhận đơn cho Ca Trưa 11am–2pm và Ca Tối 7–9pm.</div>';
         }
 
         if (day.tray) {
@@ -1607,13 +1614,16 @@
         if (!days.length) return null;
         var locked = days.filter(function (d) { return dayLocked(d); });
         if (locked.length) {
-          return "Món của " + locked.map(dayLabelOf).join(", ") + " đã qua giờ nhận đơn (cả 2 ca đều đã chốt) — bạn bỏ món ngày đó khỏi giỏ giúp tiệm nhé.";
+          return "Món của " + locked.map(dayLabelOf).join(", ") + " đã qua giờ nhận đơn (cả 3 ca đều đã chốt) — bạn bỏ món ngày đó khỏi giỏ giúp tiệm nhé.";
         }
         var shiftEl = document.querySelector("input[name=shift]:checked");
         var shift = shiftEl ? shiftEl.value : "";
         for (var i = 0; i < days.length; i++) {
           if (shift.indexOf("Sáng") === 0 && morningClosed(days[i])) {
             return "Ca Sáng đã chốt đơn cho " + dayLabelOf(days[i]) + " (chốt 10:00 tối hôm trước). Bạn chọn Ca Tối hoặc bỏ món ngày đó nhé.";
+          }
+          if (shift.indexOf("Trưa") === 0 && middayClosed(days[i])) {
+            return "Ca Trưa đã chốt đơn cho " + dayLabelOf(days[i]) + " (chốt 10:00 sáng cùng ngày). Bạn chọn Ca Tối hoặc bỏ món ngày đó nhé.";
           }
           if (shift.indexOf("Tối") === 0 && eveningClosed(days[i])) {
             return "Ca Tối đã chốt đơn cho " + dayLabelOf(days[i]) + " (chốt 4:00 chiều cùng ngày). Bạn bỏ món ngày đó hoặc đặt ngày khác nhé.";
@@ -1640,10 +1650,12 @@
         }
         var days = cartDayList();
         var mDays = days.filter(function (d) { return morningClosed(d); });
+        var tDays = days.filter(function (d) { return middayClosed(d); });
         var eDays = days.filter(function (d) { return eveningClosed(d); });
         var lockedDays = days.filter(function (d) { return dayLocked(d); });
         radios.forEach(function (r) {
           var blocked = (r.value.indexOf("Sáng") === 0 && mDays.length > 0) ||
+                        (r.value.indexOf("Trưa") === 0 && tDays.length > 0) ||
                         (r.value.indexOf("Tối") === 0 && eDays.length > 0);
           r.disabled = blocked;
           var lab = r.closest(".radio-opt");
@@ -1656,10 +1668,11 @@
         }
         var msgs = [];
         if (lockedDays.length) {
-          msgs.push("Món của " + lockedDays.map(dayLabelOf).join(", ") + " đã qua giờ nhận đơn (cả 2 ca) — bạn bỏ món ngày đó khỏi giỏ giúp tiệm nhé.");
+          msgs.push("Món của " + lockedDays.map(dayLabelOf).join(", ") + " đã qua giờ nhận đơn (cả 3 ca) — bạn bỏ món ngày đó khỏi giỏ giúp tiệm nhé.");
           checkoutBlocked = true;
         } else {
           if (mDays.length) msgs.push("Ca Sáng đã chốt đơn cho " + mDays.map(dayLabelOf).join(", ") + " (chốt 10:00 tối hôm trước).");
+          if (tDays.length) msgs.push("Ca Trưa đã chốt đơn cho " + tDays.map(dayLabelOf).join(", ") + " (chốt 10:00 sáng cùng ngày).");
           if (eDays.length) msgs.push("Ca Tối đã chốt đơn cho " + eDays.map(dayLabelOf).join(", ") + " (chốt 4:00 chiều cùng ngày).");
         }
         var nowChecked = document.querySelector("input[name=shift]:checked");
@@ -2729,7 +2742,7 @@
    quay lai app / moi 5 phut, trang tu kiem tra version.json tren
    server — neu server co ban moi hon ban dang chay thi tu load
    lai 1 lan. Dien thoai khong con giu ban cu. */
-window.__BUILD__ = "20261129-1731";
+window.__BUILD__ = "20261130-1255";
 (function () {
   var KEY = "build-reloaded-for";
   function check() {
@@ -2757,7 +2770,7 @@ window.__BUILD__ = "20261129-1731";
   setInterval(check, 300000);
 })();
 </script>
-<script src="../assets/i18n.js?v=20261129-1731"></script>
+<script src="../assets/i18n.js?v=20261130-1255"></script>
 <!-- TEIP: install + notify + promo popup -->
 <style>
 #teip{position:fixed;left:12px;right:12px;bottom:12px;z-index:9999;background:#fff;color:#26221a;border-radius:16px;box-shadow:0 12px 34px rgba(0,0,0,.28);padding:16px 16px 13px;font-family:inherit;border:1px solid #e7ddca}
