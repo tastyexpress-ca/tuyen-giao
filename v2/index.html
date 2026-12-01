@@ -4138,12 +4138,11 @@
         function kitchenSettlement(dayStr) {
           var orders = settlementOrders(dayStr);
           var groups = {};
-          ["sang", "pickup", "bep", "trua"].forEach(function (k) {
+          ["sang", "pickup", "bep", "trua", "toi"].forEach(function (k) {
             groups[k] = { rows: [], portions: 0, monLe: 0, anhTra: 0, tiemNo: 0, feesReturned: 0, anhEq: 0, shopEq: 0, trays: 0, trayDue: 0, nameOrder: [], nameTotals: {}, breakdown: "" };
           });
           orders.forEach(function (o) {
             var gkey = grpInfo(o.grp).key;
-            if (gkey === "toi") gkey = "sang";
             var g = groups[gkey];
             var portions = 0;
             var portionsDisp = 0;
@@ -4233,7 +4232,7 @@
                $290 instead of $300 until this fallback landed,
                Chris 2026-11-10 "em cộng vô"). */
             var fee = 0;
-            if (gkey === "bep" || gkey === "trua" || (isSat && gkey === "sang")) {
+            if (gkey === "bep" || gkey === "trua" || gkey === "toi" || (isSat && gkey === "sang")) {
               fee = parseShipFee(o.note);
               if (!fee) {
                 var lmFee = /Đơn online #(\d+)/i.exec(String(o.note || "")) ||
@@ -4323,7 +4322,7 @@
             g.anhTra += anhTra;
             g.tiemNo += tiemNo;
           });
-          ["sang", "pickup", "bep", "trua"].forEach(function (k) {
+          ["sang", "pickup", "bep", "trua", "toi"].forEach(function (k) {
             var g = groups[k];
             g.breakdown = g.nameOrder.map(function (key) {
               return g.nameTotals[key].qty + " " + g.nameTotals[key].name;
@@ -4350,7 +4349,7 @@
           }
           var showML = g.monLe > 0;
           var showTray = g.trays > 0;
-          var showFee = kind !== "pickup" && g.rows.some(function (r) { return ((kind === "bep" || kind === "trua") ? r.fee : r.feeDisp) > 0; });
+          var showFee = kind !== "pickup" && g.rows.some(function (r) { return ((kind === "bep" || kind === "trua" || kind === "toi") ? r.fee : r.feeDisp) > 0; });
           /* A giao sáng table with any shop-paid row needs the
              pick up money columns (Trả / Anh trả tiệm / Tiệm nợ anh)
              — the single "Trả tiệm" column cannot show money the
@@ -4383,7 +4382,7 @@
             if (showML) tr.appendChild(el("td", "num", r.monLe > 0 ? fmtMoney(r.monLe) : "—"));
             if (showFee) {
               var feeTxt = "—";
-              if (kind === "bep" || kind === "trua") {
+              if (kind === "bep" || kind === "trua" || kind === "toi") {
                 if (r.fee > 0) feeTxt = fmtMoney(r.fee) + (r.payee === "shop" ? " (tiệm giữ)" : "");
               } else if (r.feeDisp > 0) {
                 feeTxt = fmtMoney(r.feeDisp);
@@ -4408,7 +4407,7 @@
           if (showML) ftr.appendChild(el("td", "num", dualCol ? "—" : fmtMoney(g.monLe)));
           if (showFee) {
             var feeSum = 0;
-            g.rows.forEach(function (r) { feeSum += ((kind === "bep" || kind === "trua") ? r.fee : r.feeDisp) || 0; });
+            g.rows.forEach(function (r) { feeSum += ((kind === "bep" || kind === "trua" || kind === "toi") ? r.fee : r.feeDisp) || 0; });
             ftr.appendChild(el("td", "num", feeSum > 0 ? fmtMoney(feeSum) : "—"));
           }
           if (dualCol) {
@@ -4421,7 +4420,7 @@
           tfoot.appendChild(ftr);
           table.appendChild(tfoot);
           block.appendChild(table);
-          if ((kind === "bep" || kind === "trua") && g.feesReturned > 0) {
+          if ((kind === "bep" || kind === "trua" || kind === "toi") && g.feesReturned > 0) {
             block.appendChild(el("div", "totals-sub kt-fee-total", "Tổng phí giao trả tiệm: " + fmtMoney(g.feesReturned)));
           }
           return block;
@@ -4437,13 +4436,14 @@
           ktBody.appendChild(buildSettleTable("Bảng 2 — Pick up", groups.pickup, "pickup"));
           ktBody.appendChild(buildSettleTable("Bảng 3 — Bếp giao", groups.bep, "bep"));
           ktBody.appendChild(buildSettleTable("Bảng 4 — Giao trưa", groups.trua, "trua"));
-          var a = groups.sang.anhTra + groups.pickup.anhTra + groups.bep.anhTra + groups.trua.anhTra;
-          var b = groups.sang.tiemNo + groups.pickup.tiemNo + groups.bep.tiemNo + groups.trua.tiemNo;
-          var aEq = groups.sang.anhEq + groups.pickup.anhEq + groups.bep.anhEq + groups.trua.anhEq;
-          var bEq = groups.sang.shopEq + groups.pickup.shopEq + groups.bep.shopEq + groups.trua.shopEq;
-          var feesTotal = groups.sang.feesReturned + groups.pickup.feesReturned + groups.bep.feesReturned + groups.trua.feesReturned;
-          var traysTotal = groups.sang.trays + groups.pickup.trays + groups.bep.trays + groups.trua.trays;
-          var trayDueTotal = groups.sang.trayDue + groups.pickup.trayDue + groups.bep.trayDue + groups.trua.trayDue;
+          ktBody.appendChild(buildSettleTable("Bảng 5 — Giao tối", groups.toi, "toi"));
+          var a = groups.sang.anhTra + groups.pickup.anhTra + groups.bep.anhTra + groups.trua.anhTra + groups.toi.anhTra;
+          var b = groups.sang.tiemNo + groups.pickup.tiemNo + groups.bep.tiemNo + groups.trua.tiemNo + groups.toi.tiemNo;
+          var aEq = groups.sang.anhEq + groups.pickup.anhEq + groups.bep.anhEq + groups.trua.anhEq + groups.toi.anhEq;
+          var bEq = groups.sang.shopEq + groups.pickup.shopEq + groups.bep.shopEq + groups.trua.shopEq + groups.toi.shopEq;
+          var feesTotal = groups.sang.feesReturned + groups.pickup.feesReturned + groups.bep.feesReturned + groups.trua.feesReturned + groups.toi.feesReturned;
+          var traysTotal = groups.sang.trays + groups.pickup.trays + groups.bep.trays + groups.trua.trays + groups.toi.trays;
+          var trayDueTotal = groups.sang.trayDue + groups.pickup.trayDue + groups.bep.trayDue + groups.trua.trayDue + groups.toi.trayDue;
           var net = el("div", "kt-net");
           net.appendChild(el("div", "totals-label", "Tổng kết ngày"));
           net.appendChild(el("div", "totals-big", "Tổng anh trả tiệm: " + fmtPhan(aEq) + " phần × $8" + (traysTotal > 0 ? " + " + traysTotal + " tray (" + fmtMoney(trayDueTotal) + ")" : "") + (feesTotal > 0 ? " + phí giao " + fmtMoney(feesTotal) : "") + " = " + fmtMoney(a)));
@@ -4657,12 +4657,12 @@
                (8328 trả theo tuần: the page showed his $6 profit and
                dropped the $5 fee until this flip). */
             var fee = web ? (Number(web.delivery_fee) || 0)
-              : (gkey === "sang" || gkey === "toi") ? (parseShipFee(o.note) || chrisDriverFee(dayStr, o, sell)) : parseShipFee(o.note);
+              : gkey === "sang" ? (parseShipFee(o.note) || chrisDriverFee(dayStr, o, sell)) : parseShipFee(o.note);
             /* SATURDAY: every delivery fee is handed back to the
                kitchen (Chris 2026-11-07), so a Saturday fee is
                never the owner's shipping income. */
             var isSat = new Date(dayStr + "T12:00:00").getDay() === 6;
-            var ship = ((gkey === "sang" || gkey === "toi") && !isSat && effectivePayee(dayStr, o, gkey) !== "shop") ? fee : 0;
+            var ship = (gkey === "sang" && !isSat && effectivePayee(dayStr, o, gkey) !== "shop") ? fee : 0;
             var wixFee = 0;
             var feeKind = "";
             if (isWebPaidOrder(o)) {
@@ -7857,7 +7857,7 @@
    quay lai app / moi 5 phut, trang tu kiem tra version.json tren
    server — neu server co ban moi hon ban dang chay thi tu load
    lai 1 lan. Dien thoai khong con giu ban cu. */
-window.__BUILD__ = "20261130-1901";
+window.__BUILD__ = "20261130-1907";
 (function () {
   var KEY = "build-reloaded-for";
   function check() {
