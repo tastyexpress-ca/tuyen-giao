@@ -1384,6 +1384,7 @@
       .tag-pickup { background: var(--paid-bg); color: var(--paid-ink); border-color: var(--paid-line); }
       .tag-bep { background: var(--unknown-bg); color: var(--unknown-ink); border-color: var(--unknown-line); }
       .tag-trua { background: var(--paid-bg); color: var(--accent-strong); border-color: var(--paid-line); }
+      .tag-toi { background: var(--unknown-bg); color: var(--unknown-ink); border-color: var(--unknown-line); }
       .k-name {
         margin-top: 3px;
         font-size: 17px;
@@ -2160,6 +2161,7 @@
                 <button type="button" class="grp-btn on" data-grp="sang">Giao sáng</button>
                 <button type="button" class="grp-btn" data-grp="pickup">Pick up</button>
                 <button type="button" class="grp-btn" data-grp="trua">Giao trưa</button>
+                <button type="button" class="grp-btn" data-grp="toi">Giao tối</button>
                 <button type="button" class="grp-btn" data-grp="bep">Bếp giao</button>
               </div>
             </div>
@@ -4085,7 +4087,7 @@
           });
           return {
             id: "web-" + o.id,
-            grp: String(o.method || "").toLowerCase() === "delivery" ? (String(o.shift || "").indexOf("Trưa") === 0 ? "GIAO TRƯA" : "GIAO SÁNG") : "PICK UP",
+            grp: String(o.method || "").toLowerCase() === "delivery" ? (String(o.shift || "").indexOf("Trưa") === 0 ? "GIAO TRƯA" : (String(o.shift || "").indexOf("Tối") === 0 ? "GIAO TỐI" : "GIAO SÁNG")) : "PICK UP",
             label: "Order app #" + o.id + " — " + (o.customer_name || "Đơn online"),
             name: o.customer_name || "",
             note: "",
@@ -4141,6 +4143,7 @@
           });
           orders.forEach(function (o) {
             var gkey = grpInfo(o.grp).key;
+            if (gkey === "toi") gkey = "sang";
             var g = groups[gkey];
             var portions = 0;
             var portionsDisp = 0;
@@ -4654,12 +4657,12 @@
                (8328 trả theo tuần: the page showed his $6 profit and
                dropped the $5 fee until this flip). */
             var fee = web ? (Number(web.delivery_fee) || 0)
-              : gkey === "sang" ? (parseShipFee(o.note) || chrisDriverFee(dayStr, o, sell)) : parseShipFee(o.note);
+              : (gkey === "sang" || gkey === "toi") ? (parseShipFee(o.note) || chrisDriverFee(dayStr, o, sell)) : parseShipFee(o.note);
             /* SATURDAY: every delivery fee is handed back to the
                kitchen (Chris 2026-11-07), so a Saturday fee is
                never the owner's shipping income. */
             var isSat = new Date(dayStr + "T12:00:00").getDay() === 6;
-            var ship = (gkey === "sang" && !isSat && effectivePayee(dayStr, o, gkey) !== "shop") ? fee : 0;
+            var ship = ((gkey === "sang" || gkey === "toi") && !isSat && effectivePayee(dayStr, o, gkey) !== "shop") ? fee : 0;
             var wixFee = 0;
             var feeKind = "";
             if (isWebPaidOrder(o)) {
@@ -5252,7 +5255,8 @@
           var g = String(grp || "").toLowerCase();
           if (g.indexOf("pick") !== -1) return { key: "pickup", heading: "PICK UP", tagClass: "tag-pickup", rank: 2 };
           if (g.indexOf("trưa") !== -1 || g.indexOf("trua") !== -1) return { key: "trua", heading: "GIAO TRƯA", tagClass: "tag-trua", rank: 1 };
-          if (g.indexOf("bep") !== -1 || g.indexOf("bếp") !== -1) return { key: "bep", heading: "BẾP GIAO", tagClass: "tag-bep", rank: 3 };
+          if (g.indexOf("tối") !== -1 || g.indexOf("toi") !== -1) return { key: "toi", heading: "GIAO TỐI", tagClass: "tag-toi", rank: 3 };
+          if (g.indexOf("bep") !== -1 || g.indexOf("bếp") !== -1) return { key: "bep", heading: "BẾP GIAO", tagClass: "tag-bep", rank: 4 };
           return { key: "sang", heading: "GIAO SÁNG", tagClass: "tag-sang", rank: 0 };
         }
 
@@ -6228,8 +6232,9 @@
              BẤM vào thẻ mới hiện đơn của nhóm đó. Đang tìm kiếm
              thì hiện tất cả các nhóm như cũ. */
           var K_GROUPS = [
-            { key: "sang", icon: "🚗", title: "Giao Hàng" },
+            { key: "sang", icon: "🚗", title: "Giao Sáng" },
             { key: "trua", icon: "🌤️", title: "Giao Trưa" },
+            { key: "toi", icon: "🌃", title: "Giao Tối" },
             { key: "pickup", icon: "🧺", title: "Pick Up" },
             { key: "bep", icon: "🌙", title: "Bếp Giao" }
           ];
@@ -7313,7 +7318,7 @@
         var entryError = document.getElementById("entryError");
         var entrySaveBtn = document.getElementById("entrySaveBtn");
         var grpBtns = Array.prototype.slice.call(entryForm.querySelectorAll(".grp-btn"));
-        var ENTRY_GRP_LABELS = { sang: "GIAO SÁNG", trua: "GIAO TRƯA", pickup: "PICK UP", bep: "BẾP GIAO" };
+        var ENTRY_GRP_LABELS = { sang: "GIAO SÁNG", trua: "GIAO TRƯA", toi: "GIAO TỐI", pickup: "PICK UP", bep: "BẾP GIAO" };
         var PICKUP_PLACE = "Pick up: 14131 Roxanne Dr, Westminster";
         var entryGrp = "sang";
 
@@ -7852,7 +7857,7 @@
    quay lai app / moi 5 phut, trang tu kiem tra version.json tren
    server — neu server co ban moi hon ban dang chay thi tu load
    lai 1 lan. Dien thoai khong con giu ban cu. */
-window.__BUILD__ = "20261130-1854";
+window.__BUILD__ = "20261130-1901";
 (function () {
   var KEY = "build-reloaded-for";
   function check() {
