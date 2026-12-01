@@ -3141,7 +3141,7 @@
           var order = [];
           var totals = {};
           stops.forEach(function (s) {
-            if (shift && (s.shift === "toi") !== (shift === "toi")) return;
+            if (shift && shiftOfStop(s) !== shift) return;
             var txt = String(s.items || "").replace(/^\D+/, "");
             if (!txt) return;
             txt.split(/\s*(?:\+|,)\s*(?=\d)/).forEach(function (seg) {
@@ -3238,11 +3238,14 @@
         }
 
         /* ---------- Progress counts (from the states table) ---------- */
+        function shiftOfStop(s) {
+          return s.shift === "toi" ? "toi" : (s.shift === "trua" ? "trua" : "sang");
+        }
         function driverCounts(dayStr, shift) {
           var stops = stopsByDay[dayStr] || [];
           var picked = 0, delivered = 0, total = 0;
           stops.forEach(function (s) {
-            if (shift && (s.shift === "toi") !== (shift === "toi")) return;
+            if (shift && shiftOfStop(s) !== shift) return;
             total++;
             var key = "stop-" + s.id;
             if (getToggle(dayStr, key, "picked")) picked++;
@@ -3354,8 +3357,12 @@
             if (rd.day === localDayStr(new Date())) card.classList.add("today");
             var top = el("div", "day-card-top");
             top.appendChild(el("span", "day-date", label));
-            if (hasToi) {
-              top.appendChild(el("span", "day-badge shift", "🌅 SÁNG + 🌙 TỐI"));
+            var shiftNames = [];
+            if (dayStops.some(function (st) { return shiftOfStop(st) === "sang"; })) shiftNames.push("🌅 SÁNG");
+            if (dayStops.some(function (st) { return shiftOfStop(st) === "trua"; })) shiftNames.push("🌤️ TRƯA");
+            if (hasToi) shiftNames.push("🌙 TỐI");
+            if (shiftNames.length > 1) {
+              top.appendChild(el("span", "day-badge shift", shiftNames.join(" + ")));
             }
             if (rd.is_latest) {
               top.appendChild(el("span", "day-badge newest", "TUYẾN MỚI NHẤT"));
@@ -3668,7 +3675,7 @@
               if (commit && slot !== startIdx) {
                 var newStops = others.map(function (e) { return e.stop; });
                 newStops.splice(slot, 0, entry.stop);
-                commitStopReorder(currentRouteDay.day, currentRouteShift === "toi", newStops);
+                commitStopReorder(currentRouteDay.day, currentRouteShift, newStops);
               }
             }
             function onUp() { cleanup(true); }
@@ -3679,9 +3686,9 @@
           });
         }
 
-        function commitStopReorder(dayStr, isToi, newPendingStops) {
+        function commitStopReorder(dayStr, shiftKey, newPendingStops) {
           var shiftStops = (stopsByDay[dayStr] || []).filter(function (s) {
-            return isToi ? s.shift === "toi" : s.shift !== "toi";
+            return shiftOfStop(s) === shiftKey;
           }).slice().sort(function (a, b) { return a.seq - b.seq; });
           var slots = shiftStops.map(function (s) { return s.seq; }).sort(function (a, b) { return a - b; });
           var delivered = shiftStops.filter(function (s) {
@@ -3690,7 +3697,7 @@
           var newOrder = newPendingStops.concat(delivered);
           var jobs = [];
           newOrder.forEach(function (s, i) {
-            var badge = isToi ? "T" + (i + 1) : String.fromCharCode(65 + i);
+            var badge = shiftKey === "toi" ? "T" + (i + 1) : String.fromCharCode(65 + i);
             if (s.seq !== slots[i] || s.badge !== badge) {
               s.seq = slots[i];
               s.badge = badge;
@@ -3700,13 +3707,13 @@
           stopsByDay[dayStr].sort(function (a, b) { return a.seq - b.seq; });
           renderRouteDay();
           Promise.all(jobs).then(function () {
-            recomputeRouteTotals(dayStr, isToi, newOrder);
+            recomputeRouteTotals(dayStr, shiftKey, newOrder);
           }, function () {
             loadData().then(function () { renderRouteDay(); });
           });
         }
 
-        function recomputeRouteTotals(dayStr, isToi, orderedStops) {
+        function recomputeRouteTotals(dayStr, shiftKey, orderedStops) {
           var addrs = [];
           orderedStops.forEach(function (s) { if (s.address) addrs.push(s.address); });
           if (addrs.length !== orderedStops.length || !addrs.length) return;
@@ -3732,12 +3739,14 @@
                 var rt = j && j.routes && j.routes[0];
                 if (!rt) return;
                 var payload = {};
-                if (isToi) {
+                if (shiftKey === "toi") {
                   payload.miles_toi = Math.round(rt.distance / 1609.34 * 10) / 10;
                   payload.drive_mins_toi = Math.round(rt.duration / 60);
-                } else {
+                } else if (shiftKey === "sang") {
                   payload.miles = Math.round(rt.distance / 1609.34 * 10) / 10;
                   payload.drive_mins = Math.round(rt.duration / 60);
+                } else {
+                  return;
                 }
                 routeDayPatch(dayStr, payload).then(function () {
                   routeDays.forEach(function (rd) {
@@ -3757,13 +3766,18 @@
           routeDayline.textContent = routeDayLabel(rd);
           routeChips.innerHTML = "";
           var dayStopsAll = stopsByDay[rd.day] || [];
-          var hasToiStops = dayStopsAll.some(function (st) { return st.shift === "toi"; });
-          if (currentRouteShift === "toi" && !hasToiStops) currentRouteShift = "sang";
-          var isToi = currentRouteShift === "toi";
-          if (routeName) routeName.textContent = isToi ? "· Tuyến giao tối" : "· Tuyến giao sáng";
-          var stops = dayStopsAll.filter(function (st) { return isToi ? st.shift === "toi" : st.shift !== "toi"; });
+          var SHIFT_DEFS = [["sang", "🌅 Ca sáng 9–11AM", "sáng"], ["trua", "🌤️ Ca trưa 11AM–2PM", "trưa"], ["toi", "🌙 Ca tối 7–9PM", "tối"]];
+          var presentShifts = SHIFT_DEFS.filter(function (sd) {
+            return dayStopsAll.some(function (st) { return shiftOfStop(st) === sd[0]; });
+          });
+          if (!presentShifts.some(function (sd) { return sd[0] === currentRouteShift; })) {
+            currentRouteShift = presentShifts.length ? presentShifts[0][0] : "sang";
+          }
+          var curDef = SHIFT_DEFS.filter(function (sd) { return sd[0] === currentRouteShift; })[0] || SHIFT_DEFS[0];
+          if (routeName) routeName.textContent = "· Tuyến giao " + curDef[2];
+          var stops = dayStopsAll.filter(function (st) { return shiftOfStop(st) === currentRouteShift; });
           var routeUrl = fullRouteUrl(stops);
-          routeAllBtn.textContent = hasToiStops ? (isToi ? "\uD83D\uDDFA Chỉ đường cả tuyến ca tối" : "\uD83D\uDDFA Chỉ đường cả tuyến ca sáng") : "\uD83D\uDDFA Chỉ đường cả tuyến";
+          routeAllBtn.textContent = presentShifts.length > 1 ? ("\uD83D\uDDFA Chỉ đường cả tuyến ca " + curDef[2]) : "\uD83D\uDDFA Chỉ đường cả tuyến";
           if (routeUrl) {
             routeAllBtn.href = routeUrl;
             routeAllBtn.hidden = false;
@@ -3772,9 +3786,9 @@
             routeAllBtn.removeAttribute("href");
           }
           routeChips.appendChild(el("span", "chip", stops.length + " điểm giao"));
-          var miles = fmtMiles(isToi ? rd.miles_toi : rd.miles);
+          var miles = fmtMiles(currentRouteShift === "toi" ? rd.miles_toi : (currentRouteShift === "sang" ? rd.miles : null));
           if (miles) routeChips.appendChild(el("span", "chip", miles));
-          var eta = fmtEta(isToi ? rd.drive_mins_toi : rd.drive_mins, stops.length);
+          var eta = fmtEta(currentRouteShift === "toi" ? rd.drive_mins_toi : (currentRouteShift === "sang" ? rd.drive_mins : null), stops.length);
           if (eta) routeChips.appendChild(el("span", "chip", eta));
           if (rd.driver_name) routeChips.appendChild(el("span", "chip", "Tài xế: " + rd.driver_name));
           /* Portions totals and the shop-return amount no longer live in
@@ -3789,10 +3803,10 @@
           }
           routeDoneDivider = null;
           currentStopEntries = [];
-          if (hasToiStops) {
+          if (presentShifts.length > 1) {
             var tabs = el("div", "shift-tabs");
             tabs.style.order = "-2";
-            [["sang", "\uD83C\uDF05 Ca sáng 9–11AM"], ["toi", "\uD83C\uDF19 Ca tối 7–11PM"]].forEach(function (tb) {
+            presentShifts.forEach(function (tb) {
               var b = el("button", "shift-tab" + (currentRouteShift === tb[0] ? " active" : ""), tb[1]);
               b.type = "button";
               b.addEventListener("click", function () {
@@ -3804,7 +3818,7 @@
             stopList.appendChild(tabs);
           }
           if (!stops.length) {
-            var emptyNote = el("div", "shift-empty", isToi ? "Chưa có đơn giao ca tối" : "Chưa có đơn giao ca sáng");
+            var emptyNote = el("div", "shift-empty", "Chưa có đơn giao ca " + curDef[2]);
             emptyNote.style.order = "0";
             stopList.appendChild(emptyNote);
           }
@@ -3831,7 +3845,7 @@
 
         function openDay(rd, shift) {
           currentRouteDay = rd;
-          currentRouteShift = shift === "toi" ? "toi" : "sang";
+          currentRouteShift = (shift === "toi" || shift === "trua") ? shift : "sang";
           if (routeSearch) routeSearch.value = "";
           renderRouteDay();
           showView(routeView);
@@ -7838,7 +7852,7 @@
    quay lai app / moi 5 phut, trang tu kiem tra version.json tren
    server — neu server co ban moi hon ban dang chay thi tu load
    lai 1 lan. Dien thoai khong con giu ban cu. */
-window.__BUILD__ = "20261130-1255";
+window.__BUILD__ = "20261130-1854";
 (function () {
   var KEY = "build-reloaded-for";
   function check() {
