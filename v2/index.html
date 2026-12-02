@@ -4049,6 +4049,16 @@
             /\$\s*([\d]+(?:[.,]\d+)?)[^$\d·]{0,24}(?:phí|ship)/.exec(n);
           return m ? (parseFloat(m[1].replace(",", ".")) || 0) : 0;
         }
+        /* Explicit FREE delivery marker in the note (e.g. "Phí giao
+           FREE"): the fee is $0 BY RULE and must never fall through
+           to the driver-stop derivation, which reads any $ amount in
+           the stop money line (e.g. a $900 deposit) as the order
+           total and invents a giant fee (3677, 2026-12-01: +$800). */
+        function shipFeeExplicitFree(note) {
+          var n = String(note || "").toLowerCase();
+          return /(?:phí|ship|giao)[^$\d]{0,20}free/.test(n) ||
+            n.indexOf("miễn phí") !== -1;
+        }
         /* Tray detection on a raw kitchen dish line: đặc tiệc trays
            are written three ways — "1x Tray … ($29)", "… (tray $27)"
            and "… — 1 tray · 4–5 người" — all carry the word "tray". */
@@ -4657,7 +4667,7 @@
                (8328 trả theo tuần: the page showed his $6 profit and
                dropped the $5 fee until this flip). */
             var fee = web ? (Number(web.delivery_fee) || 0)
-              : gkey === "sang" ? (parseShipFee(o.note) || chrisDriverFee(dayStr, o, sell)) : parseShipFee(o.note);
+              : gkey === "sang" ? (shipFeeExplicitFree(o.note) ? 0 : (parseShipFee(o.note) || chrisDriverFee(dayStr, o, sell))) : parseShipFee(o.note);
             /* SATURDAY: every delivery fee is handed back to the
                kitchen (Chris 2026-11-07), so a Saturday fee is
                never the owner's shipping income. */
@@ -7857,7 +7867,7 @@
    quay lai app / moi 5 phut, trang tu kiem tra version.json tren
    server — neu server co ban moi hon ban dang chay thi tu load
    lai 1 lan. Dien thoai khong con giu ban cu. */
-window.__BUILD__ = "20261201-1815";
+window.__BUILD__ = "20261201-2125";
 (function () {
   var KEY = "build-reloaded-for";
   function check() {
