@@ -4310,14 +4310,18 @@
                anhTra and shopEq × $2 is exactly tiemNo — trays are
                NOT folded into the phần equivalents; they print as
                their own "+ N tray ($D)" term in the day summary.
-               Both shop-paid branches (bếp giao + pick up) run on
-               profit, so their equivalent is profit ÷ 2 ($4 premium
-               = 2 phần), and a priced tray's profit-back counts at
-               profit ÷ 2 too. */
+               Both shop-paid branches (bếp giao + pick up) count
+               their REAL portions the same way (Chris 2026-12-01:
+               the old profit ÷ 2 equivalent turned a $4 premium
+               dish into "2 phần" and inflated the day count —
+               12 phần showed as 14); their money follows the dish
+               margin ($4 premium / $2 regular, Chris 2026-11-13),
+               so the summary prints the money without a × $2
+               formula. */
             if ((gkey === "sang" && payee !== "shop") || payee === "chris") {
               g.anhEq += (portions - unpricedTrays) + monLe / 10;
             } else {
-              g.shopEq += profit / 2 + monLe / 10 + (trayMoney - trayDue) / 2;
+              g.shopEq += (portions - unpricedTrays) + monLe / 10;
             }
             g.trays += trays;
             g.trayDue += trayDue;
@@ -4457,7 +4461,7 @@
           var net = el("div", "kt-net");
           net.appendChild(el("div", "totals-label", "Tổng kết ngày"));
           net.appendChild(el("div", "totals-big", "Tổng anh trả tiệm: " + fmtPhan(aEq) + " phần × $8" + (traysTotal > 0 ? " + " + traysTotal + " tray (" + fmtMoney(trayDueTotal) + ")" : "") + (feesTotal > 0 ? " + phí giao " + fmtMoney(feesTotal) : "") + " = " + fmtMoney(a)));
-          net.appendChild(el("div", "totals-big", "Tổng tiệm nợ anh: " + fmtPhan(bEq) + " phần × $2 = " + fmtMoney(b)));
+          net.appendChild(el("div", "totals-big", "Tổng tiệm nợ anh: " + fmtPhan(bEq) + " phần = " + fmtMoney(b)));
           /* Ship money spelled out (Chris 2026-11-10: "ghi thêm cho
              anh tiền ship là bao nhiêu"): the morning delivery fees
              are the owner's own income; the returned fees (bếp giao,
@@ -7867,7 +7871,7 @@
    quay lai app / moi 5 phut, trang tu kiem tra version.json tren
    server — neu server co ban moi hon ban dang chay thi tu load
    lai 1 lan. Dien thoai khong con giu ban cu. */
-window.__BUILD__ = "20261201-2125";
+window.__BUILD__ = "20261201-2240";
 (function () {
   var KEY = "build-reloaded-for";
   function check() {
