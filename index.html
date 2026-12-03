@@ -4802,7 +4802,8 @@
                kitchen (Chris 2026-11-07), so a Saturday fee is
                never the owner's shipping income. */
             var isSat = new Date(dayStr + "T12:00:00").getDay() === 6;
-            var ship = (gkey === "sang" && !isSat && effectivePayee(dayStr, o, gkey) !== "shop") ? fee : 0;
+            var payee = effectivePayee(dayStr, o, gkey);
+            var ship = (gkey === "sang" && !isSat && payee !== "shop") ? fee : 0;
             var wixFee = 0;
             var feeKind = "";
             if (isWebPaidOrder(o)) {
@@ -4843,7 +4844,8 @@
               label: o.label || o.name || "",
               amount: amount, ship: ship, wixFee: wixFee, feeKind: feeKind,
               channel: feeKind === "Wix" ? "wix" : (feeKind === "Stripe" ? "stripe" : "cash"),
-              gross: Math.round(gross * 100) / 100
+              gross: Math.round(gross * 100) / 100,
+              payeeShop: payee === "shop"
             });
             profitTotal += marginNet;
             shipTotal += ship;
@@ -4855,10 +4857,18 @@
              Stripe (app/web card), Wix, or Cash (everything
              collected by hand). */
           var stripeTotal = 0, wixTotal = 0, cashTotal = 0;
+          var cashAnhTotal = 0, cashBepTotal = 0;
           rows.forEach(function (r) {
             if (r.channel === "stripe") stripeTotal += r.gross;
             else if (r.channel === "wix") wixTotal += r.gross;
-            else cashTotal += r.gross;
+            else {
+              cashTotal += r.gross;
+              /* Cash split (Chris 2026-12-03): money handed to
+                 Chris (trả anh) vs money the shop collected
+                 (trả bếp) — the row's effective payee decides. */
+              if (r.payeeShop) cashBepTotal += r.gross;
+              else cashAnhTotal += r.gross;
+            }
           });
           return {
             rows: rows,
@@ -4867,6 +4877,8 @@
             stripeTotal: Math.round(stripeTotal * 100) / 100,
             wixTotal: Math.round(wixTotal * 100) / 100,
             cashTotal: Math.round(cashTotal * 100) / 100,
+            cashAnhTotal: Math.round(cashAnhTotal * 100) / 100,
+            cashBepTotal: Math.round(cashBepTotal * 100) / 100,
             grandTotal: Math.round((profitTotal + shipTotal) * 100) / 100
           };
         }
@@ -4959,7 +4971,8 @@
             chrisSummary.appendChild(table);
             chrisSummary.appendChild(el("div", "chris-sum-line", "Tổng Stripe: " + fmtUsd2(res.stripeTotal)));
             chrisSummary.appendChild(el("div", "chris-sum-line", "Tổng Wix: " + fmtUsd2(res.wixTotal)));
-            chrisSummary.appendChild(el("div", "chris-sum-line", "Tổng Cash: " + fmtUsd2(res.cashTotal)));
+            chrisSummary.appendChild(el("div", "chris-sum-line", "Tổng Cash trả anh: " + fmtUsd2(res.cashAnhTotal)));
+            chrisSummary.appendChild(el("div", "chris-sum-line", "Tổng Cash trả bếp: " + fmtUsd2(res.cashBepTotal)));
           }
         }
 
@@ -8074,7 +8087,7 @@
    quay lai app / moi 5 phut, trang tu kiem tra version.json tren
    server — neu server co ban moi hon ban dang chay thi tu load
    lai 1 lan. Dien thoai khong con giu ban cu. */
-window.__BUILD__ = "20261203-0930";
+window.__BUILD__ = "20261203-0958";
 (function () {
   var KEY = "build-reloaded-for";
   function check() {
