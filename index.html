@@ -895,12 +895,13 @@
         color: var(--muted);
       }
       .chris-amt { font-weight: 900; white-space: nowrap; color: var(--paid-ink); }
-      /* Channel columns (Chris 2026-12-03): each earnings line puts
-         its net in exactly one of Stripe / Wix / Cash. */
+      /* Channel columns (Chris 2026-12-03): the Stripe / Wix /
+         Cash columns list what the CUSTOMER PAID on that channel;
+         the last column stays Chris's net for the order. */
       .chris-head, .chris-line-cols {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) 70px 70px 70px;
-        column-gap: 8px;
+        grid-template-columns: minmax(0, 1fr) 62px 62px 62px 60px;
+        column-gap: 6px;
         align-items: baseline;
       }
       .chris-head {
@@ -915,10 +916,11 @@
       .chris-cell {
         text-align: right;
         white-space: nowrap;
-        font-size: 15.5px;
+        font-size: 14.5px;
         font-weight: 900;
         color: var(--paid-ink);
       }
+      .chris-cell.gross { color: var(--ink); font-weight: 800; }
       .chris-cell.dim { color: var(--muted); font-weight: 600; opacity: .4; }
       .chris-total {
         display: flex;
@@ -4742,7 +4744,8 @@
                 var sMarginNet = Math.max(0, Math.round((sMargin - sWix) * 100) / 100);
                 rows.push({
                   label: o.label || o.name || "",
-                  amount: Math.round((sMarginNet + sFee) * 100) / 100, ship: sFee, wixFee: sWix, feeKind: "Stripe", channel: "stripe"
+                  amount: Math.round((sMarginNet + sFee) * 100) / 100, ship: sFee, wixFee: sWix, feeKind: "Stripe", channel: "stripe",
+                  gross: Math.round(sCharged * 100) / 100
                 });
                 profitTotal += sMarginNet;
                 shipTotal += sFee;
@@ -4811,25 +4814,42 @@
             }
             var marginNet = Math.max(0, Math.round((margin - wixFee) * 100) / 100);
             var amount = Math.round((marginNet + ship) * 100) / 100;
+            /* GROSS (Chris 2026-12-03): the channel columns list
+               what the CUSTOMER PAID, not Chris's profit — a linked
+               web order's real charged total; a Wix row's total as
+               written in its note ("Đã trả qua web $…"); otherwise
+               food at selling prices + the delivery fee, with card
+               channels grossed up by the 8.75% tax they charge. */
+            var gross;
+            if (web) {
+              gross = Number(web.total) || 0;
+            } else if (feeKind) {
+              var noteTotal = parseStopTotal(o.note);
+              gross = noteTotal > 0 ? noteTotal
+                : Math.round((sell + fee) * 1.0875 * 100) / 100;
+            } else {
+              gross = Math.round((sell + fee) * 100) / 100;
+            }
             rows.push({
               label: o.label || o.name || "",
               amount: amount, ship: ship, wixFee: wixFee, feeKind: feeKind,
-              channel: feeKind === "Wix" ? "wix" : (feeKind === "Stripe" ? "stripe" : "cash")
+              channel: feeKind === "Wix" ? "wix" : (feeKind === "Stripe" ? "stripe" : "cash"),
+              gross: Math.round(gross * 100) / 100
             });
             profitTotal += marginNet;
             shipTotal += ship;
           });
           profitTotal = Math.round(profitTotal * 100) / 100;
           shipTotal = Math.round(shipTotal * 100) / 100;
-          /* Channel totals (Chris 2026-12-03): every line's net
-             lands in exactly one channel — Stripe (app/web card),
-             Wix, or Cash (everything collected by hand) — so the
-             three totals always sum to the grand total. */
+          /* Channel totals (Chris 2026-12-03): every line's GROSS
+             (what the customer paid) lands in exactly one channel —
+             Stripe (app/web card), Wix, or Cash (everything
+             collected by hand). */
           var stripeTotal = 0, wixTotal = 0, cashTotal = 0;
           rows.forEach(function (r) {
-            if (r.channel === "stripe") stripeTotal += r.amount;
-            else if (r.channel === "wix") wixTotal += r.amount;
-            else cashTotal += r.amount;
+            if (r.channel === "stripe") stripeTotal += r.gross;
+            else if (r.channel === "wix") wixTotal += r.gross;
+            else cashTotal += r.gross;
           });
           return {
             rows: rows,
@@ -4887,6 +4907,7 @@
             head.appendChild(el("span", "", "Stripe"));
             head.appendChild(el("span", "", "Wix"));
             head.appendChild(el("span", "", "Cash"));
+            head.appendChild(el("span", "", "Lời"));
             list.appendChild(head);
             res.rows.forEach(function (r) {
               var line = el("div", "chris-line chris-line-cols");
@@ -4900,11 +4921,12 @@
               line.appendChild(name);
               ["stripe", "wix", "cash"].forEach(function (ch) {
                 if (r.channel === ch) {
-                  line.appendChild(el("span", "chris-cell", fmtUsd2(r.amount)));
+                  line.appendChild(el("span", "chris-cell gross", fmtUsd2(r.gross)));
                 } else {
                   line.appendChild(el("span", "chris-cell dim", "–"));
                 }
               });
+              line.appendChild(el("span", "chris-cell", fmtUsd2(r.amount)));
               list.appendChild(line);
             });
             chrisPageBody.appendChild(list);
@@ -4914,9 +4936,9 @@
           chrisSummary.innerHTML = "";
           chrisSummary.appendChild(el("div", "chris-sum-line", "Tổng lời món: " + fmtUsd2(res.profitTotal)));
           chrisSummary.appendChild(el("div", "chris-sum-line", "Tổng shipping của Thinh: " + fmtUsd2(res.shipTotal)));
-          chrisSummary.appendChild(el("div", "chris-sum-line", "Tổng Stripe: " + fmtUsd2(res.stripeTotal)));
-          chrisSummary.appendChild(el("div", "chris-sum-line", "Tổng Wix: " + fmtUsd2(res.wixTotal)));
-          chrisSummary.appendChild(el("div", "chris-sum-line", "Tổng Cash: " + fmtUsd2(res.cashTotal)));
+          chrisSummary.appendChild(el("div", "chris-sum-line", "Tổng khách trả Stripe: " + fmtUsd2(res.stripeTotal)));
+          chrisSummary.appendChild(el("div", "chris-sum-line", "Tổng khách trả Wix: " + fmtUsd2(res.wixTotal)));
+          chrisSummary.appendChild(el("div", "chris-sum-line", "Tổng khách trả Cash: " + fmtUsd2(res.cashTotal)));
           chrisSummary.appendChild(el("div", "chris-grand", "TỔNG CẢ 2: " + fmtUsd2(res.grandTotal)));
         }
 
@@ -8031,7 +8053,7 @@
    quay lai app / moi 5 phut, trang tu kiem tra version.json tren
    server — neu server co ban moi hon ban dang chay thi tu load
    lai 1 lan. Dien thoai khong con giu ban cu. */
-window.__BUILD__ = "20261203-0855";
+window.__BUILD__ = "20261203-0912";
 (function () {
   var KEY = "build-reloaded-for";
   function check() {
