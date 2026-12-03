@@ -1130,6 +1130,30 @@
       @media (prefers-color-scheme: dark) {
         .btn-payee.on { color: #0c1a0e; }
       }
+      /* ---------- Money-check toggle (🔍 KIỂM TRA TIỀN, kitchen cards) ----------
+         Chris 2026-12-02: dấu anh đã kiểm tra/note lại tiền đã nhận của
+         đơn. Cùng kiểu bật/tắt như TRẢ THINH, nằm kề bên TRẢ THINH. */
+      .btn-moneycheck {
+        flex: 1;
+        border-radius: 12px;
+        font-size: 15.5px;
+        font-weight: 900;
+        letter-spacing: 0.02em;
+        background: var(--card);
+        color: var(--muted);
+        border: 2.5px solid var(--line);
+        cursor: pointer;
+        padding: 10px 4px;
+      }
+      .btn-moneycheck:active { transform: scale(0.99); }
+      .btn-moneycheck.on {
+        background: var(--paid-ink);
+        border-color: var(--paid-ink);
+        color: #fff;
+      }
+      @media (prefers-color-scheme: dark) {
+        .btn-moneycheck.on { color: #0c1a0e; }
+      }
       .stop-actions {
         display: flex;
         gap: 10px;
@@ -1156,6 +1180,7 @@
       .stop-card .actions .btn-dir-block, .stop-card .actions .btn-food-toggle { font-size: 12.5px; }
       .k-actions .btn-cash { min-height: 42px; font-size: 12px; }
       .k-actions .btn-payee { min-height: 42px; font-size: 12px; }
+      .k-actions .btn-moneycheck { min-height: 42px; font-size: 12px; }
       .k-actions .btn-received { font-size: 15px; }
 
       /* Delivered state */
@@ -5434,6 +5459,22 @@
             renderKitchenTotals();
           });
           actions.appendChild(payeeBtn);
+
+          /* 🔍 KIỂM TRA TIỀN — kề bên TRẢ THINH (Chris 2026-12-02):
+             anh bấm để ghi dấu đã kiểm tra/note lại tiền đã nhận của
+             đơn này. Toggle thuần trong states (money_checked) — chỉ
+             là dấu ghi nhớ của anh, không đụng tới settlement. */
+          var isMoneyChecked = getToggle(dayStr, cardKey, "money_checked");
+          var moneyBtn = el("button", "btn-moneycheck");
+          moneyBtn.innerHTML = '<span class="ai">' + (isMoneyChecked ? "✅" : "🔍") + '</span><span>KIỂM TRA TIỀN' + (isMoneyChecked ? " ✓" : "") + "</span>";
+          moneyBtn.type = "button";
+          moneyBtn.classList.toggle("on", isMoneyChecked);
+          moneyBtn.setAttribute("aria-pressed", isMoneyChecked ? "true" : "false");
+          moneyBtn.addEventListener("click", function () {
+            setToggle(dayStr, cardKey, "money_checked", !getToggle(dayStr, cardKey, "money_checked"), renderKitchenDay);
+            renderKitchenDay();
+          });
+          actions.appendChild(moneyBtn);
           card.appendChild(actions);
 
           var printBtn = el("button", "btn-print");
@@ -7871,7 +7912,7 @@
    quay lai app / moi 5 phut, trang tu kiem tra version.json tren
    server — neu server co ban moi hon ban dang chay thi tu load
    lai 1 lan. Dien thoai khong con giu ban cu. */
-window.__BUILD__ = "20261202-1945";
+window.__BUILD__ = "20261202-2025";
 (function () {
   var KEY = "build-reloaded-for";
   function check() {
