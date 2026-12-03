@@ -4114,7 +4114,7 @@
             var detail = String(it.detail || "");
             var price = Number(it.price) || 0;
             var trayTag = /tray/i.test(detail) ? " (tray)" : "";
-            if (detail === "Phần nhỏ" || detail === "Phần lớn" || price >= 20) {
+            if (detail === "Phần nhỏ" || detail === "Phần lớn" || price >= 20 || shipCategory(o) === "ship") {
               lines.push(qty + "x " + name + trayTag + " $" + price);
             } else {
               lines.push(qty + "x " + name + trayTag);
@@ -4122,7 +4122,8 @@
           });
           return {
             id: "web-" + o.id,
-            grp: String(o.method || "").toLowerCase() === "delivery" ? (String(o.shift || "").indexOf("Trưa") === 0 ? "GIAO TRƯA" : (String(o.shift || "").indexOf("Tối") === 0 ? "GIAO TỐI" : "GIAO SÁNG")) : "PICK UP",
+            shipFee: shipCategory(o) === "ship" ? (Number(o.delivery_fee) || 0) : 0,
+            grp: shipCategory(o) === "ship" ? "SHIP" : (String(o.method || "").toLowerCase() === "delivery" ? (String(o.shift || "").indexOf("Trưa") === 0 ? "GIAO TRƯA" : (String(o.shift || "").indexOf("Tối") === 0 ? "GIAO TỐI" : "GIAO SÁNG")) : "PICK UP"),
             label: "Order app #" + o.id + " — " + (o.customer_name || "Đơn online"),
             name: o.customer_name || "",
             note: "",
@@ -4173,8 +4174,8 @@
         function kitchenSettlement(dayStr) {
           var orders = settlementOrders(dayStr);
           var groups = {};
-          ["sang", "pickup", "bep", "trua", "toi"].forEach(function (k) {
-            groups[k] = { rows: [], portions: 0, monLe: 0, anhTra: 0, tiemNo: 0, feesReturned: 0, anhEq: 0, shopEq: 0, trays: 0, trayDue: 0, nameOrder: [], nameTotals: {}, breakdown: "" };
+          ["sang", "pickup", "bep", "trua", "toi", "ship"].forEach(function (k) {
+            groups[k] = { rows: [], portions: 0, monLe: 0, anhTra: 0, tiemNo: 0, feesReturned: 0, anhEq: 0, shopEq: 0, trays: 0, trayDue: 0, nameOrder: [], nameTotals: {}, breakdown: "", shipFees: 0 };
           });
           orders.forEach(function (o) {
             var gkey = grpInfo(o.grp).key;
@@ -4189,6 +4190,37 @@
             var unpricedTrays = 0;
             var dishList = Array.isArray(o.dishes) ? o.dishes : [];
             var hasFood = false;
+            if (gkey === "ship") {
+              /* SHIP orders settle per item (Chris 2026-12-02, after
+                 Nancy #112 was left out of the day tally): phần nhỏ
+                 (unit <= $6.50) anh trả tiệm $4, phần lớn $8 — "như
+                 bình thường". The package ship fee is the owner's
+                 own income (he ships via GLS himself): it shows in
+                 the Phí giao column via feeDisp and is NEVER handed
+                 back to the shop. */
+              var sQty = 0, sDue = 0;
+              dishList.forEach(function (d) {
+                var p = parseKitchenDish(d);
+                if (p.type === "monle" && p.unit > 0) {
+                  var q = Math.max(1, Math.round(p.money / p.unit));
+                  sQty += q;
+                  sDue += q * (p.unit <= 6.5 ? 4 : 8);
+                }
+              });
+              if (sQty > 0) {
+                var sFee = Number(o.shipFee) || 0;
+                g.rows.push({
+                  label: o.label || o.name || "",
+                  portions: sQty, monLe: 0, payee: "chris",
+                  trays: 0,
+                  fee: 0, feeDisp: sFee, anhTra: sDue, tiemNo: 0
+                });
+                g.portions += sQty;
+                g.anhTra += sDue;
+                g.shipFees += sFee;
+                return;
+              }
+            }
             dishList.forEach(function (d) {
               var p = parseKitchenDish(d);
               var tray = isTrayLine(d);
@@ -4361,7 +4393,7 @@
             g.anhTra += anhTra;
             g.tiemNo += tiemNo;
           });
-          ["sang", "pickup", "bep", "trua", "toi"].forEach(function (k) {
+          ["sang", "pickup", "bep", "trua", "toi", "ship"].forEach(function (k) {
             var g = groups[k];
             g.breakdown = g.nameOrder.map(function (key) {
               return g.nameTotals[key].qty + " " + g.nameTotals[key].name;
@@ -4476,7 +4508,8 @@
           ktBody.appendChild(buildSettleTable("Bảng 3 — Bếp giao", groups.bep, "bep"));
           ktBody.appendChild(buildSettleTable("Bảng 4 — Giao trưa", groups.trua, "trua"));
           ktBody.appendChild(buildSettleTable("Bảng 5 — Giao tối", groups.toi, "toi"));
-          var a = groups.sang.anhTra + groups.pickup.anhTra + groups.bep.anhTra + groups.trua.anhTra + groups.toi.anhTra;
+          ktBody.appendChild(buildSettleTable("Bảng 6 — Ship", groups.ship, "ship"));
+          var a = groups.sang.anhTra + groups.pickup.anhTra + groups.bep.anhTra + groups.trua.anhTra + groups.toi.anhTra + groups.ship.anhTra;
           var b = groups.sang.tiemNo + groups.pickup.tiemNo + groups.bep.tiemNo + groups.trua.tiemNo + groups.toi.tiemNo;
           var aEq = groups.sang.anhEq + groups.pickup.anhEq + groups.bep.anhEq + groups.trua.anhEq + groups.toi.anhEq;
           var bEq = groups.sang.shopEq + groups.pickup.shopEq + groups.bep.shopEq + groups.trua.shopEq + groups.toi.shopEq;
@@ -4485,7 +4518,7 @@
           var trayDueTotal = groups.sang.trayDue + groups.pickup.trayDue + groups.bep.trayDue + groups.trua.trayDue + groups.toi.trayDue;
           var net = el("div", "kt-net");
           net.appendChild(el("div", "totals-label", "Tổng kết ngày"));
-          net.appendChild(el("div", "totals-big", "Tổng anh trả tiệm: " + fmtPhan(aEq) + " phần × $8" + (traysTotal > 0 ? " + " + traysTotal + " tray (" + fmtMoney(trayDueTotal) + ")" : "") + (feesTotal > 0 ? " + phí giao " + fmtMoney(feesTotal) : "") + " = " + fmtMoney(a)));
+          net.appendChild(el("div", "totals-big", "Tổng anh trả tiệm: " + fmtPhan(aEq) + " phần × $8" + (traysTotal > 0 ? " + " + traysTotal + " tray (" + fmtMoney(trayDueTotal) + ")" : "") + (feesTotal > 0 ? " + phí giao " + fmtMoney(feesTotal) : "") + (groups.ship.anhTra > 0 ? " + ship " + fmtMoney(groups.ship.anhTra) : "") + " = " + fmtMoney(a)));
           net.appendChild(el("div", "totals-big", "Tổng tiệm nợ anh: " + fmtPhan(bEq) + " phần = " + fmtMoney(b)));
           /* Ship money spelled out (Chris 2026-11-10: "ghi thêm cho
              anh tiền ship là bao nhiêu"): the morning delivery fees
@@ -4500,6 +4533,9 @@
           }
           if (feesTotal > 0) {
             net.appendChild(el("div", "totals-sub kt-fee-total", "🚚 Tiền ship trả tiệm: " + fmtMoney(feesTotal) + " (đã cộng vào tổng anh trả tiệm)"));
+          }
+          if (groups.ship.rows.length) {
+            net.appendChild(el("div", "totals-sub kt-fee-total", "📦 Ship: anh trả tiệm " + fmtMoney(groups.ship.anhTra) + " (phần nhỏ $4 · phần lớn $8 — đã cộng vào tổng anh trả tiệm) · phí ship của anh " + fmtMoney(groups.ship.shipFees)));
           }
           var aC = Math.round(a * 100);
           var bC = Math.round(b * 100);
@@ -4660,6 +4696,34 @@
               });
             }
             var dishLines = web ? webPseudoOrder(web).dishes : (Array.isArray(o.dishes) ? o.dishes : []);
+            if (gkey === "ship") {
+              /* SHIP (Chris 2026-12-02): his margin per item is the
+                 price minus what he pays the shop (nhỏ $4 / lớn $8);
+                 the package ship fee is his shipping income; the
+                 Stripe fee comes off like every other app order. */
+              var sMargin = 0, sSell = 0;
+              dishLines.forEach(function (d) {
+                var p = parseKitchenDish(d);
+                if (p.type === "monle" && p.unit > 0) {
+                  var q = Math.max(1, Math.round(p.money / p.unit));
+                  sMargin += p.money - q * (p.unit <= 6.5 ? 4 : 8);
+                  sSell += p.money;
+                }
+              });
+              if (sSell > 0) {
+                var sFee = web ? (Number(web.delivery_fee) || 0) : (Number(o.shipFee) || 0);
+                var sCharged = web ? (Number(web.total) || 0) : Math.round((sSell + sFee) * 1.0875 * 100) / 100;
+                var sWix = Math.round((sCharged * 0.029 + 0.30) * 100) / 100;
+                var sMarginNet = Math.max(0, Math.round((sMargin - sWix) * 100) / 100);
+                rows.push({
+                  label: o.label || o.name || "",
+                  amount: Math.round((sMarginNet + sFee) * 100) / 100, ship: sFee, wixFee: sWix, feeKind: "Stripe"
+                });
+                profitTotal += sMarginNet;
+                shipTotal += sFee;
+              }
+              return;
+            }
             dishLines.forEach(function (d) {
               var p = parseKitchenDish(d);
               if (p.type === "monle") {
@@ -5292,6 +5356,7 @@
 
         function grpInfo(grp) {
           var g = String(grp || "").toLowerCase();
+          if (g.indexOf("ship") !== -1) return { key: "ship", heading: "SHIP", tagClass: "tag-ship", rank: 5 };
           if (g.indexOf("pick") !== -1) return { key: "pickup", heading: "PICK UP", tagClass: "tag-pickup", rank: 2 };
           if (g.indexOf("trưa") !== -1 || g.indexOf("trua") !== -1) return { key: "trua", heading: "GIAO TRƯA", tagClass: "tag-trua", rank: 1 };
           if (g.indexOf("tối") !== -1 || g.indexOf("toi") !== -1) return { key: "toi", heading: "GIAO TỐI", tagClass: "tag-toi", rank: 3 };
@@ -7912,7 +7977,7 @@
    quay lai app / moi 5 phut, trang tu kiem tra version.json tren
    server — neu server co ban moi hon ban dang chay thi tu load
    lai 1 lan. Dien thoai khong con giu ban cu. */
-window.__BUILD__ = "20261202-2025";
+window.__BUILD__ = "20261202-2050";
 (function () {
   var KEY = "build-reloaded-for";
   function check() {
