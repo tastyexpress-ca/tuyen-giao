@@ -895,6 +895,31 @@
         color: var(--muted);
       }
       .chris-amt { font-weight: 900; white-space: nowrap; color: var(--paid-ink); }
+      /* Channel columns (Chris 2026-12-03): each earnings line puts
+         its net in exactly one of Stripe / Wix / Cash. */
+      .chris-head, .chris-line-cols {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 70px 70px 70px;
+        column-gap: 8px;
+        align-items: baseline;
+      }
+      .chris-head {
+        padding: 2px 0 6px;
+        font-size: 12.5px;
+        font-weight: 800;
+        letter-spacing: .04em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+      .chris-head span:not(:first-child) { text-align: right; }
+      .chris-cell {
+        text-align: right;
+        white-space: nowrap;
+        font-size: 15.5px;
+        font-weight: 900;
+        color: var(--paid-ink);
+      }
+      .chris-cell.dim { color: var(--muted); font-weight: 600; opacity: .4; }
       .chris-total {
         display: flex;
         justify-content: space-between;
@@ -4717,7 +4742,7 @@
                 var sMarginNet = Math.max(0, Math.round((sMargin - sWix) * 100) / 100);
                 rows.push({
                   label: o.label || o.name || "",
-                  amount: Math.round((sMarginNet + sFee) * 100) / 100, ship: sFee, wixFee: sWix, feeKind: "Stripe"
+                  amount: Math.round((sMarginNet + sFee) * 100) / 100, ship: sFee, wixFee: sWix, feeKind: "Stripe", channel: "stripe"
                 });
                 profitTotal += sMarginNet;
                 shipTotal += sFee;
@@ -4788,17 +4813,31 @@
             var amount = Math.round((marginNet + ship) * 100) / 100;
             rows.push({
               label: o.label || o.name || "",
-              amount: amount, ship: ship, wixFee: wixFee, feeKind: feeKind
+              amount: amount, ship: ship, wixFee: wixFee, feeKind: feeKind,
+              channel: feeKind === "Wix" ? "wix" : (feeKind === "Stripe" ? "stripe" : "cash")
             });
             profitTotal += marginNet;
             shipTotal += ship;
           });
           profitTotal = Math.round(profitTotal * 100) / 100;
           shipTotal = Math.round(shipTotal * 100) / 100;
+          /* Channel totals (Chris 2026-12-03): every line's net
+             lands in exactly one channel — Stripe (app/web card),
+             Wix, or Cash (everything collected by hand) — so the
+             three totals always sum to the grand total. */
+          var stripeTotal = 0, wixTotal = 0, cashTotal = 0;
+          rows.forEach(function (r) {
+            if (r.channel === "stripe") stripeTotal += r.amount;
+            else if (r.channel === "wix") wixTotal += r.amount;
+            else cashTotal += r.amount;
+          });
           return {
             rows: rows,
             profitTotal: profitTotal,
             shipTotal: shipTotal,
+            stripeTotal: Math.round(stripeTotal * 100) / 100,
+            wixTotal: Math.round(wixTotal * 100) / 100,
+            cashTotal: Math.round(cashTotal * 100) / 100,
             grandTotal: Math.round((profitTotal + shipTotal) * 100) / 100
           };
         }
@@ -4843,8 +4882,14 @@
           chrisPageBody.innerHTML = "";
           if (res.rows.length) {
             var list = el("div", "chris-list");
+            var head = el("div", "chris-head");
+            head.appendChild(el("span", "", "Đơn"));
+            head.appendChild(el("span", "", "Stripe"));
+            head.appendChild(el("span", "", "Wix"));
+            head.appendChild(el("span", "", "Cash"));
+            list.appendChild(head);
             res.rows.forEach(function (r) {
-              var line = el("div", "chris-line");
+              var line = el("div", "chris-line chris-line-cols");
               var name = el("span", "chris-name", r.label);
               if (r.ship > 0) {
                 name.appendChild(el("span", "chris-ship-note", "+ ship " + fmtUsd2(r.ship)));
@@ -4853,7 +4898,13 @@
                 name.appendChild(el("span", "chris-fee-note", "− phí " + (r.feeKind || "Wix") + " " + fmtUsd2(r.wixFee)));
               }
               line.appendChild(name);
-              line.appendChild(el("span", "chris-amt", fmtUsd2(r.amount)));
+              ["stripe", "wix", "cash"].forEach(function (ch) {
+                if (r.channel === ch) {
+                  line.appendChild(el("span", "chris-cell", fmtUsd2(r.amount)));
+                } else {
+                  line.appendChild(el("span", "chris-cell dim", "–"));
+                }
+              });
               list.appendChild(line);
             });
             chrisPageBody.appendChild(list);
@@ -4863,6 +4914,9 @@
           chrisSummary.innerHTML = "";
           chrisSummary.appendChild(el("div", "chris-sum-line", "Tổng lời món: " + fmtUsd2(res.profitTotal)));
           chrisSummary.appendChild(el("div", "chris-sum-line", "Tổng shipping của Thinh: " + fmtUsd2(res.shipTotal)));
+          chrisSummary.appendChild(el("div", "chris-sum-line", "Tổng Stripe: " + fmtUsd2(res.stripeTotal)));
+          chrisSummary.appendChild(el("div", "chris-sum-line", "Tổng Wix: " + fmtUsd2(res.wixTotal)));
+          chrisSummary.appendChild(el("div", "chris-sum-line", "Tổng Cash: " + fmtUsd2(res.cashTotal)));
           chrisSummary.appendChild(el("div", "chris-grand", "TỔNG CẢ 2: " + fmtUsd2(res.grandTotal)));
         }
 
@@ -7977,7 +8031,7 @@
    quay lai app / moi 5 phut, trang tu kiem tra version.json tren
    server — neu server co ban moi hon ban dang chay thi tu load
    lai 1 lan. Dien thoai khong con giu ban cu. */
-window.__BUILD__ = "20261202-2140";
+window.__BUILD__ = "20261203-0855";
 (function () {
   var KEY = "build-reloaded-for";
   function check() {
