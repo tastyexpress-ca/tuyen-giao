@@ -821,9 +821,17 @@
       }
 
       /* ================= PHÍ GIAO HÀNG ================= */
+      function fetchTimeout(url, ms) {
+        var ctrl = ("AbortController" in window) ? new AbortController() : null;
+        var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, ms) : null;
+        return fetch(url, ctrl ? { signal: ctrl.signal } : {})
+          .then(function (r) { if (timer) clearTimeout(timer); return r; })
+          .catch(function (e) { if (timer) clearTimeout(timer); throw e; });
+      }
+
       function geocodeAddress(address) {
         var photonUrl = "https://photon.komoot.io/api/?limit=1&lang=en&lat=" + SHOP_COORDS.lat + "&lon=" + SHOP_COORDS.lon + "&q=" + encodeURIComponent(address);
-        return fetch(photonUrl)
+        return fetchTimeout(photonUrl, 5000)
           .then(function (r) { if (!r.ok) throw new Error("photon failed"); return r.json(); })
           .then(function (d) {
             if (!d || !d.features || !d.features.length) throw new Error("photon empty");
@@ -833,7 +841,7 @@
             return pt;
           })
           .catch(function () {
-            return fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&q=" + encodeURIComponent(address))
+            return fetchTimeout("https://nominatim.openstreetmap.org/search?format=json&limit=1&q=" + encodeURIComponent(address), 5000)
               .then(function (r) { if (!r.ok) throw new Error("geocode failed"); return r.json(); })
               .then(function (arr) {
                 if (!arr || !arr.length) throw new Error("address not found");
@@ -863,14 +871,20 @@
         (function tryOnce() {
           geocodeAddress(address)
             .then(function (pt) {
-              return fetch("https://router.project-osrm.org/route/v1/driving/" +
-                SHOP_COORDS.lon + "," + SHOP_COORDS.lat + ";" + pt.lon + "," + pt.lat + "?overview=false");
+              return fetchTimeout("https://router.project-osrm.org/route/v1/driving/" +
+                SHOP_COORDS.lon + "," + SHOP_COORDS.lat + ";" + pt.lon + "," + pt.lat + "?overview=false", 5000);
             })
             .then(function (r) { if (!r.ok) throw new Error("route failed"); return r.json(); })
             .then(function (data) {
               if (!data || !data.routes || !data.routes.length) throw new Error("no route");
               var miles = data.routes[0].distance / 1609.34;
               if (seq !== feeSeq) return;
+              if (miles > 10) { // ngoài khu vực giao — không tính phí tự động, tiệm gọi xác nhận; vẫn cho thanh toán
+                deliveryFee = null;
+                feeStatus = "unknown";
+                renderTotals(); updateSubmitState();
+                return;
+              }
               deliveryFee = Math.max(1, Math.ceil(miles));
               feeStatus = "ok";
               renderTotals(); updateSubmitState();
@@ -1451,7 +1465,7 @@
    quay lai app / moi 5 phut, trang tu kiem tra version.json tren
    server — neu server co ban moi hon ban dang chay thi tu load
    lai 1 lan. Dien thoai khong con giu ban cu. */
-window.__BUILD__ = "20261201-2240";
+window.__BUILD__ = "20261202-1925";
 (function () {
   var KEY = "build-reloaded-for";
   function check() {
@@ -1479,7 +1493,7 @@ window.__BUILD__ = "20261201-2240";
   setInterval(check, 300000);
 })();
 </script>
-<script src="../assets/i18n.js?v=20261201-2240"></script>
+<script src="../assets/i18n.js?v=20261202-1925"></script>
 <!-- TEIP: install + notify + promo popup -->
 <style>
 #teip{position:fixed;left:12px;right:12px;bottom:12px;z-index:9999;background:#fff;color:#26221a;border-radius:16px;box-shadow:0 12px 34px rgba(0,0,0,.28);padding:16px 16px 13px;font-family:inherit;border:1px solid #e7ddca}
