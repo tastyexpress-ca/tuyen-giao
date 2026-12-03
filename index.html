@@ -895,14 +895,23 @@
         color: var(--muted);
       }
       .chris-amt { font-weight: 900; white-space: nowrap; color: var(--paid-ink); }
-      /* Channel columns (Chris 2026-12-03): the Stripe / Wix /
-         Cash columns list what the CUSTOMER PAID on that channel;
-         the last column stays Chris's net for the order. */
+      /* Channel table (Chris 2026-12-03): a SEPARATE table under
+         the untouched earnings list — its Stripe / Wix / Cash
+         columns list what the CUSTOMER PAID on that channel. */
       .chris-head, .chris-line-cols {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) 62px 62px 62px 60px;
+        grid-template-columns: minmax(0, 1fr) 66px 66px 66px;
         column-gap: 6px;
         align-items: baseline;
+      }
+      .chris-subhead {
+        margin-top: 22px;
+        padding-top: 14px;
+        border-top: 1.5px solid var(--line);
+        font-size: 15px;
+        font-weight: 900;
+        letter-spacing: .05em;
+        color: var(--muted);
       }
       .chris-head {
         padding: 2px 0 6px;
@@ -4902,15 +4911,8 @@
           chrisPageBody.innerHTML = "";
           if (res.rows.length) {
             var list = el("div", "chris-list");
-            var head = el("div", "chris-head");
-            head.appendChild(el("span", "", "Đơn"));
-            head.appendChild(el("span", "", "Stripe"));
-            head.appendChild(el("span", "", "Wix"));
-            head.appendChild(el("span", "", "Cash"));
-            head.appendChild(el("span", "", "Lời"));
-            list.appendChild(head);
             res.rows.forEach(function (r) {
-              var line = el("div", "chris-line chris-line-cols");
+              var line = el("div", "chris-line");
               var name = el("span", "chris-name", r.label);
               if (r.ship > 0) {
                 name.appendChild(el("span", "chris-ship-note", "+ ship " + fmtUsd2(r.ship)));
@@ -4919,14 +4921,7 @@
                 name.appendChild(el("span", "chris-fee-note", "− phí " + (r.feeKind || "Wix") + " " + fmtUsd2(r.wixFee)));
               }
               line.appendChild(name);
-              ["stripe", "wix", "cash"].forEach(function (ch) {
-                if (r.channel === ch) {
-                  line.appendChild(el("span", "chris-cell gross", fmtUsd2(r.gross)));
-                } else {
-                  line.appendChild(el("span", "chris-cell dim", "–"));
-                }
-              });
-              line.appendChild(el("span", "chris-cell", fmtUsd2(r.amount)));
+              line.appendChild(el("span", "chris-amt", fmtUsd2(r.amount)));
               list.appendChild(line);
             });
             chrisPageBody.appendChild(list);
@@ -4936,10 +4931,36 @@
           chrisSummary.innerHTML = "";
           chrisSummary.appendChild(el("div", "chris-sum-line", "Tổng lời món: " + fmtUsd2(res.profitTotal)));
           chrisSummary.appendChild(el("div", "chris-sum-line", "Tổng shipping của Thinh: " + fmtUsd2(res.shipTotal)));
-          chrisSummary.appendChild(el("div", "chris-sum-line", "Tổng khách trả Stripe: " + fmtUsd2(res.stripeTotal)));
-          chrisSummary.appendChild(el("div", "chris-sum-line", "Tổng khách trả Wix: " + fmtUsd2(res.wixTotal)));
-          chrisSummary.appendChild(el("div", "chris-sum-line", "Tổng khách trả Cash: " + fmtUsd2(res.cashTotal)));
           chrisSummary.appendChild(el("div", "chris-grand", "TỔNG CẢ 2: " + fmtUsd2(res.grandTotal)));
+          /* NEW separate table (Chris 2026-12-03): what customers
+             PAID, split by channel — the earnings list above stays
+             exactly as it was. */
+          if (res.rows.length) {
+            chrisSummary.appendChild(el("div", "chris-subhead", "💳 KHÁCH ĐÃ TRẢ THEO KÊNH"));
+            var table = el("div", "chris-list");
+            var head = el("div", "chris-head");
+            head.appendChild(el("span", "", "Đơn"));
+            head.appendChild(el("span", "", "Stripe"));
+            head.appendChild(el("span", "", "Wix"));
+            head.appendChild(el("span", "", "Cash"));
+            table.appendChild(head);
+            res.rows.forEach(function (r) {
+              var line = el("div", "chris-line chris-line-cols");
+              line.appendChild(el("span", "chris-name", r.label));
+              ["stripe", "wix", "cash"].forEach(function (ch) {
+                if (r.channel === ch) {
+                  line.appendChild(el("span", "chris-cell gross", fmtUsd2(r.gross)));
+                } else {
+                  line.appendChild(el("span", "chris-cell dim", "–"));
+                }
+              });
+              table.appendChild(line);
+            });
+            chrisSummary.appendChild(table);
+            chrisSummary.appendChild(el("div", "chris-sum-line", "Tổng Stripe: " + fmtUsd2(res.stripeTotal)));
+            chrisSummary.appendChild(el("div", "chris-sum-line", "Tổng Wix: " + fmtUsd2(res.wixTotal)));
+            chrisSummary.appendChild(el("div", "chris-sum-line", "Tổng Cash: " + fmtUsd2(res.cashTotal)));
+          }
         }
 
         /* ================================================================
@@ -8053,7 +8074,7 @@
    quay lai app / moi 5 phut, trang tu kiem tra version.json tren
    server — neu server co ban moi hon ban dang chay thi tu load
    lai 1 lan. Dien thoai khong con giu ban cu. */
-window.__BUILD__ = "20261203-0912";
+window.__BUILD__ = "20261203-0930";
 (function () {
   var KEY = "build-reloaded-for";
   function check() {
