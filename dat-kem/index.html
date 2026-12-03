@@ -879,7 +879,7 @@
               if (!data || !data.routes || !data.routes.length) throw new Error("no route");
               var miles = data.routes[0].distance / 1609.34;
               if (seq !== feeSeq) return;
-              if (miles > 10) { // ngoài khu vực giao — không tính phí tự động, tiệm gọi xác nhận; vẫn cho thanh toán
+              if (miles > 10) { // ngoài khu vực giao hàng — chặn thanh toán giao hàng, hướng khách chọn Think's Kitchen Shipping
                 deliveryFee = null;
                 feeStatus = "unknown";
                 renderTotals(); updateSubmitState();
@@ -894,7 +894,7 @@
               attemptsLeft--;
               if (attemptsLeft > 0) { setTimeout(function () { if (seq === feeSeq) tryOnce(); }, 700); return; }
               deliveryFee = null;
-              feeStatus = "unknown"; // không chặn đặt hàng — tiệm gọi lại xác nhận phí sau
+              feeStatus = "unknown"; // ngoài khu vực / không tính được phí — chặn thanh toán giao hàng, hướng khách chọn Shipping
               renderTotals(); updateSubmitState();
             });
         })();
@@ -918,10 +918,13 @@
       function updateSubmitState() {
         var btn = $("submitBtn");
         if (!btn) return;
-        if (method === "delivery" && feeStatus === "loading" && !cartHasCombo()) {
+        if (method === "delivery" && feeStatus === "unknown" && !cartHasCombo()) {
+          btn.disabled = true;
+          btn.textContent = "Ngoài khu vực giao hàng";
+        } else if (method === "delivery" && feeStatus === "loading" && !cartHasCombo()) {
           btn.disabled = true;
           btn.textContent = "Đang tính phí giao…";
-        } else if (btn.textContent === "Đang tính phí giao…") {
+        } else if (btn.textContent === "Đang tính phí giao…" || btn.textContent === "Ngoài khu vực giao hàng") {
           btn.disabled = false;
           btn.textContent = "💳 Thanh toán & Đặt hàng";
         }
@@ -991,7 +994,7 @@
           } else if (feeStatus === "ok") {
             feeRow = '<div class="t-row"><span>Phí giao hàng</span><span>' + money(deliveryFee) + '</span></div>';
           } else if (feeStatus === "unknown") {
-            feeRow = '<div class="t-row"><span>Phí giao hàng</span><span>Tiệm gọi xác nhận sau</span></div>';
+            feeRow = '<div class="t-row"><span>Phí giao hàng</span><span>Khu vực của bạn, vui lòng chọn "Think\'s Kitchen Shipping"</span></div>';
           } else {
             feeRow = '<div class="t-row"><span>Phí giao hàng</span><span>Tiệm gọi xác nhận</span></div>';
           }
@@ -1106,6 +1109,7 @@
         var digits = order.phone.replace(/\D/g, "");
         mark("fPhone", digits.length < 10 || digits.length > 15);
         if (method === "delivery") mark("fAddress", !order.address);
+        if (method === "delivery" && feeStatus === "unknown" && !cartHasCombo()) ok = false; // ngoài khu vực giao hàng — không cho thanh toán
         if (cart.length === 0) ok = false;
         var alert = $("formAlert");
         if (!ok) {
@@ -1465,7 +1469,7 @@
    quay lai app / moi 5 phut, trang tu kiem tra version.json tren
    server — neu server co ban moi hon ban dang chay thi tu load
    lai 1 lan. Dien thoai khong con giu ban cu. */
-window.__BUILD__ = "20261202-1925";
+window.__BUILD__ = "20261202-1930";
 (function () {
   var KEY = "build-reloaded-for";
   function check() {
@@ -1493,7 +1497,7 @@ window.__BUILD__ = "20261202-1925";
   setInterval(check, 300000);
 })();
 </script>
-<script src="../assets/i18n.js?v=20261202-1925"></script>
+<script src="../assets/i18n.js?v=20261202-1930"></script>
 <!-- TEIP: install + notify + promo popup -->
 <style>
 #teip{position:fixed;left:12px;right:12px;bottom:12px;z-index:9999;background:#fff;color:#26221a;border-radius:16px;box-shadow:0 12px 34px rgba(0,0,0,.28);padding:16px 16px 13px;font-family:inherit;border:1px solid #e7ddca}
