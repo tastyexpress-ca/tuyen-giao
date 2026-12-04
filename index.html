@@ -830,6 +830,8 @@
       .kt-table th.num, .kt-table td.num { text-align: right; white-space: nowrap; }
       .kt-table td.kt-fee { white-space: normal; }
       .kt-table td.kt-name { font-weight: 700; overflow-wrap: anywhere; }
+      .kt-table td.kt-edit { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+      .kt-table td.kt-edited { font-weight: 900; background: rgba(255, 176, 0, .16); }
       .kt-table tfoot td { border-top: 2px solid var(--line); font-weight: 900; }
       .kt-fee-total { margin-top: 10px; }
       /* Chris earnings page (💵 Chris): a dedicated password-gated
@@ -3018,6 +3020,25 @@
         var kitchenOrdersByDay = {};
         var webOrdersByDay = {};
         var stateMap = {};
+        /* Settlement number overrides (Chris 2026-12-03: "anh có thể
+           tự sửa số không em — rồi total thì tự thay đổi"): rows of
+           the settle_edits table, keyed day|order id|field -> number.
+           order id is the kitchen_orders id as text, or "web-<id>"
+           for a web pseudo-order — the same id the settlement rows
+           carry. Fields: portions / trays / monle / fee / anhtra /
+           tiemno. */
+        var settleEditMap = {};
+        function settleOvKey(day, oid, field) {
+          return day + "|" + String(oid) + "|" + field;
+        }
+        function getSettleOv(day, oid) {
+          var ov = {};
+          ["portions", "trays", "monle", "fee", "anhtra", "tiemno"].forEach(function (f) {
+            var v = settleEditMap[settleOvKey(day, oid, f)];
+            if (typeof v === "number" && isFinite(v)) ov[f] = v;
+          });
+          return ov;
+        }
         /* Toggle writes made on THIS device that a background refetch
            must not clobber before the server copy has caught up:
            stateKey -> value. Entries clear a few seconds after the
@@ -3064,6 +3085,13 @@
               return rows;
             }, function () {
               return null;
+            }),
+            /* settle_edits failure must never break the app either:
+               a failed read just means no overrides that round. */
+            dataGet("/rest/v1/settle_edits?select=*&day=gte." + localDayStr(new Date(Date.now() - 30 * 864e5)) + "&order=day.desc").then(function (rows) {
+              return rows;
+            }, function () {
+              return null;
             })
           ]).then(function (res) {
             routeDays = res[0] || [];
@@ -3098,6 +3126,11 @@
                 webOrdersByDay[o.day].push(o);
               });
             }
+            settleEditMap = {};
+            (res[6] || []).forEach(function (r) {
+              var v = Number(r.value);
+              if (isFinite(v)) settleEditMap[settleOvKey(r.day, r.order_id, r.field)] = v;
+            });
             /* A toggle the user just set on this device wins over a
                refetch that raced its write — never reset it back. */
             for (var pk in pendingStates) {
@@ -3141,6 +3174,64 @@
             showToast("⚠️ Chưa lưu được — kiểm tra mạng rồi bấm lại nhé");
             if (rerender) rerender();
           });
+        }
+
+        /* Settlement override writes (same optimistic pattern as
+           setToggle): update the local map + re-render at once; on
+           failure revert and toast. An empty answer in the prompt
+           DELETES the override — the cell falls back to the
+           auto-computed number. */
+        function postSettleEdit(day, oid, field, value) {
+          return apiFetch("/rest/v1/settle_edits", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "Prefer": "resolution=merge-duplicates"
+            },
+            body: JSON.stringify({ day: day, order_id: String(oid), field: field, value: value })
+          }).then(function (r) {
+            if (!r.ok) throw new Error("save-failed");
+          });
+        }
+        function deleteSettleEdit(day, oid, field) {
+          return apiFetch("/rest/v1/settle_edits?day=eq." + encodeURIComponent(day) +
+            "&order_id=eq." + encodeURIComponent(String(oid)) +
+            "&field=eq." + encodeURIComponent(field), {
+            method: "DELETE"
+          }).then(function (r) {
+            if (!r.ok) throw new Error("save-failed");
+          });
+        }
+        function editSettleCell(day, oid, field, curVal) {
+          var ans = window.prompt("Sửa số (để trống = xoá sửa, dùng lại số tự tính):",
+            typeof curVal === "number" && curVal !== 0 ? String(curVal) : "");
+          if (ans === null) return;
+          ans = String(ans).trim().replace(",", ".");
+          var key = settleOvKey(day, oid, field);
+          var had = Object.prototype.hasOwnProperty.call(settleEditMap, key);
+          var prev = settleEditMap[key];
+          var done = function () { renderKitchenTotals(); };
+          var fail = function () {
+            if (had) settleEditMap[key] = prev;
+            else delete settleEditMap[key];
+            showToast("⚠️ Chưa lưu được — kiểm tra mạng rồi bấm lại nhé");
+            renderKitchenTotals();
+          };
+          if (ans === "") {
+            delete settleEditMap[key];
+            renderKitchenTotals();
+            deleteSettleEdit(day, oid, field).then(function () {}, fail);
+            return;
+          }
+          var v = parseFloat(ans);
+          if (!isFinite(v) || v < 0) {
+            showToast("Số chưa hợp lệ");
+            return;
+          }
+          v = Math.round(v * 100) / 100;
+          settleEditMap[key] = v;
+          renderKitchenTotals();
+          postSettleEdit(day, oid, field, v).then(function () {}, fail);
         }
 
         /* ---------- Formatting helpers ---------- */
@@ -4220,6 +4311,9 @@
             var portionsDisp = 0;
             var monLe = 0;
             var profit = 0;
+            var foodQty = 0;
+            var foodProfit = 0;
+            var monLeEq = 0;
             var trays = 0;
             var trayDue = 0;
             var trayMoney = 0;
@@ -4245,15 +4339,29 @@
               });
               if (sQty > 0) {
                 var sFee = Number(o.shipFee) || 0;
+                /* Overrides apply here too (phần count is display —
+                   the per-item $4/$8 mix cannot be re-derived from a
+                   count, so the money moves only via a direct
+                   anh trả tiệm edit; the ship fee is display). */
+                var sOv = getSettleOv(dayStr, o.id);
+                var sQtyF = sOv.portions != null ? sOv.portions : sQty;
+                var sFeeF = sOv.fee != null ? sOv.fee : sFee;
+                var sDueF = sOv.anhtra != null ? sOv.anhtra : sDue;
                 g.rows.push({
+                  oid: o.id,
                   label: o.label || o.name || "",
-                  portions: sQty, monLe: 0, payee: "chris",
+                  portions: sQtyF, monLe: 0, payee: "chris",
                   trays: 0,
-                  fee: 0, feeDisp: sFee, anhTra: sDue, tiemNo: 0
+                  fee: 0, feeDisp: sFeeF, anhTra: sDueF, tiemNo: 0,
+                  edited: {
+                    portions: sOv.portions != null, trays: false,
+                    monle: false, fee: sOv.fee != null,
+                    anhtra: sOv.anhtra != null, tiemno: false
+                  }
                 });
-                g.portions += sQty;
-                g.anhTra += sDue;
-                g.shipFees += sFee;
+                g.portions += sQtyF;
+                g.anhTra += sDueF;
+                g.shipFees += sFeeF;
                 return;
               }
             }
@@ -4274,6 +4382,7 @@
                   portions += eq;
                   portionsDisp += eq;
                   profit += eq * 2;
+                  monLeEq += eq;
                 } else if (tray) {
                   /* Priced TRAY line (unit > $10, line carries
                      "tray"): settles BY TRAY (Chris 2026-11-07) —
@@ -4294,6 +4403,8 @@
                 portions += p.qty;
                 portionsDisp += p.qty;
                 profit += p.qty * (isPremiumDish(p.name) ? 4 : 2);
+                foodQty += p.qty;
+                foodProfit += p.qty * (isPremiumDish(p.name) ? 4 : 2);
                 var key = p.name.toLowerCase();
                 if (!g.nameTotals[key]) {
                   g.nameTotals[key] = { qty: 0, name: p.name };
@@ -4379,10 +4490,8 @@
                  he owes the shop portions × $8 + 80% of món lẻ +
                  $23 per tray; a Saturday note fee goes back too. */
               anhTra = (portions - unpricedTrays) * 8 + monLe * 0.8 + trayDue + fee;
-              if (fee > 0) g.feesReturned += fee;
             } else if (payee === "chris") {
               anhTra = (portions - unpricedTrays) * 8 + monLe * 0.8 + trayDue + fee;
-              g.feesReturned += fee;
             } else if (gkey === "bep") {
               /* Bếp giao paid to the shop: the shop already holds the
                  $8/portion food money (and any fee); it owes back the
@@ -4411,23 +4520,74 @@
                margin ($4 premium / $2 regular, Chris 2026-11-13),
                so the summary prints the money without a × $2
                formula. */
-            if ((gkey === "sang" && payee !== "shop") || payee === "chris") {
-              g.anhEq += (portions - unpricedTrays) + monLe / 10;
-            } else {
-              g.shopEq += (portions - unpricedTrays) + monLe / 10;
+            var eqSide = ((gkey === "sang" && payee !== "shop") || payee === "chris") ? "anh" : "shop";
+            /* Manual overrides (Chris 2026-12-03 — he edits the
+               numbers in the settlement tables himself and the
+               totals follow): settle_edits rows for this order.
+               Editing an INPUT (phần / tray / món lẻ / phí giao)
+               recomputes that row's money with the same branch
+               formulas above; editing the MONEY (anh trả tiệm /
+               tiệm nợ anh) directly wins over the recompute. Tray
+               money scales with the tray count. Group totals below
+               always sum the FINAL row values, so every footer and
+               the day net move with any edit. With no overrides the
+               values are exactly the auto-computed ones. */
+            var ov = getSettleOv(dayStr, o.id);
+            var portionsF = ov.portions != null ? ov.portions : portions;
+            var traysF = ov.trays != null ? ov.trays : trays;
+            var monLeF = ov.monle != null ? ov.monle : monLe;
+            var feeF = ov.fee != null ? ov.fee : fee;
+            var feeDispF = feeDisp;
+            if (ov.fee != null && gkey === "sang") feeDispF = ov.fee;
+            var trayDueF = trayDue;
+            var trayMoneyF = trayMoney;
+            if (ov.trays != null && trays > 0) {
+              var tRatio = traysF / trays;
+              trayDueF = trayDue * tRatio;
+              trayMoneyF = trayMoney * tRatio;
             }
-            g.trays += trays;
-            g.trayDue += trayDue;
+            var anhTraF = anhTra;
+            var tiemNoF = tiemNo;
+            if (ov.portions != null || ov.trays != null || ov.monle != null || ov.fee != null) {
+              var profitF = profit;
+              if (ov.portions != null) {
+                var pDelta = portionsF - portions;
+                var avgMargin = foodQty > 0 ? foodProfit / foodQty : 2;
+                profitF = profit + pDelta * avgMargin;
+              }
+              if (gkey === "sang" && payee === "shop") {
+                tiemNoF = profitF + monLeF * 0.2 + (trayMoneyF - trayDueF);
+              } else if (gkey === "sang" || payee === "chris") {
+                anhTraF = (portionsF - unpricedTrays) * 8 + monLeF * 0.8 + trayDueF + feeF;
+              } else {
+                tiemNoF = profitF + monLeF * 0.2 + (trayMoneyF - trayDueF);
+              }
+            }
+            if (ov.anhtra != null) anhTraF = ov.anhtra;
+            if (ov.tiemno != null) tiemNoF = ov.tiemno;
+            var feeRetF = payee === "chris" ? feeF : 0;
+            var eqF = (portionsF - unpricedTrays) + monLeF / 10;
+            if (eqSide === "anh") g.anhEq += eqF;
+            else g.shopEq += eqF;
+            g.feesReturned += feeRetF;
+            g.trays += traysF;
+            g.trayDue += trayDueF;
             g.rows.push({
+              oid: o.id,
               label: o.label || o.name || "",
-              portions: portionsDisp, monLe: monLe, payee: payee,
-              trays: trays,
-              fee: fee, feeDisp: feeDisp, anhTra: anhTra, tiemNo: tiemNo
+              portions: portionsF, monLe: monLeF, payee: payee,
+              trays: traysF,
+              fee: feeF, feeDisp: feeDispF, anhTra: anhTraF, tiemNo: tiemNoF,
+              edited: {
+                portions: ov.portions != null, trays: ov.trays != null,
+                monle: ov.monle != null, fee: ov.fee != null,
+                anhtra: ov.anhtra != null, tiemno: ov.tiemno != null
+              }
             });
-            g.portions += portionsDisp;
-            g.monLe += monLe;
-            g.anhTra += anhTra;
-            g.tiemNo += tiemNo;
+            g.portions += portionsF;
+            g.monLe += monLeF;
+            g.anhTra += anhTraF;
+            g.tiemNo += tiemNoF;
           });
           ["sang", "pickup", "bep", "trua", "toi", "ship"].forEach(function (k) {
             var g = groups[k];
@@ -4446,9 +4606,24 @@
            day, not only when the fee is handed back (Chris
            2026-11-07). An empty group still renders, with
            "Không có order". */
-        function buildSettleTable(title, g, kind) {
+        function buildSettleTable(title, g, kind, dayStr) {
           var block = el("div", "kt-block");
           block.appendChild(el("div", "totals-label", title));
+          /* A numeric cell Chris can tap to correct (Chris
+             2026-12-03): dotted underline = editable, tinted =
+             already hand-edited. The prompt + save live in
+             editSettleCell; totals re-render from the final row
+             values, so they follow every edit. */
+          function editCell(r, field, value, text, cls) {
+            var td = el("td", (cls || "num") + (r.edited && r.edited[field] ? " kt-edited" : ""), text);
+            if (r.oid != null && dayStr) {
+              td.classList.add("kt-edit");
+              td.addEventListener("click", function () {
+                editSettleCell(dayStr, r.oid, field, value);
+              });
+            }
+            return td;
+          }
           /* Portions breakdown line removed 2026-10-26 — Chris: "Anh ko còn cần thông tin đó nữa". */
           if (!g.rows.length) {
             block.appendChild(el("div", "kt-empty", "Không có order"));
@@ -4484,9 +4659,9 @@
           g.rows.forEach(function (r) {
             var tr = el("tr");
             tr.appendChild(el("td", "kt-name", r.label));
-            tr.appendChild(el("td", "num", r.portions > 0 ? String(r.portions) : "—"));
-            if (showTray) tr.appendChild(el("td", "num", r.trays > 0 ? String(r.trays) : "—"));
-            if (showML) tr.appendChild(el("td", "num", r.monLe > 0 ? fmtMoney(r.monLe) : "—"));
+            tr.appendChild(editCell(r, "portions", r.portions, r.portions > 0 ? String(r.portions) : "—"));
+            if (showTray) tr.appendChild(editCell(r, "trays", r.trays, r.trays > 0 ? String(r.trays) : "—"));
+            if (showML) tr.appendChild(editCell(r, "monle", r.monLe, r.monLe > 0 ? fmtMoney(r.monLe) : "—"));
             if (showFee) {
               var feeTxt = "—";
               if (kind === "bep" || kind === "trua" || kind === "toi") {
@@ -4494,14 +4669,19 @@
               } else if (r.feeDisp > 0) {
                 feeTxt = fmtMoney(r.feeDisp);
               }
-              tr.appendChild(el("td", "num kt-fee", feeTxt));
+              tr.appendChild(editCell(r, "fee", (kind === "bep" || kind === "trua" || kind === "toi") ? r.fee : r.feeDisp, feeTxt, "num kt-fee"));
             }
             if (dualCol) {
               tr.appendChild(el("td", "", r.payee === "chris" ? "Anh" : "Tiệm"));
-              tr.appendChild(el("td", "num", r.payee === "chris" ? fmtMoney(r.anhTra) : "—"));
-              tr.appendChild(el("td", "num", r.payee === "shop" ? fmtMoney(r.tiemNo) : "—"));
+              if (r.payee === "chris") {
+                tr.appendChild(editCell(r, "anhtra", r.anhTra, fmtMoney(r.anhTra)));
+                tr.appendChild(el("td", "num", "—"));
+              } else {
+                tr.appendChild(el("td", "num", "—"));
+                tr.appendChild(editCell(r, "tiemno", r.tiemNo, fmtMoney(r.tiemNo)));
+              }
             } else {
-              tr.appendChild(el("td", "num", fmtMoney(r.anhTra)));
+              tr.appendChild(editCell(r, "anhtra", r.anhTra, fmtMoney(r.anhTra)));
             }
             tbody.appendChild(tr);
           });
@@ -4539,12 +4719,13 @@
           ktDayline.textContent = kitchenDayLabel(kd);
           var groups = kitchenSettlement(kd.day);
           ktBody.innerHTML = "";
-          ktBody.appendChild(buildSettleTable("Bảng 1 — Giao hàng", groups.sang, "sang"));
-          ktBody.appendChild(buildSettleTable("Bảng 2 — Pick up", groups.pickup, "pickup"));
-          ktBody.appendChild(buildSettleTable("Bảng 3 — Bếp giao", groups.bep, "bep"));
-          ktBody.appendChild(buildSettleTable("Bảng 4 — Giao trưa", groups.trua, "trua"));
-          ktBody.appendChild(buildSettleTable("Bảng 5 — Giao tối", groups.toi, "toi"));
-          ktBody.appendChild(buildSettleTable("Bảng 6 — Ship", groups.ship, "ship"));
+          ktBody.appendChild(el("div", "totals-sub", "✏️ Bấm vào số trong bảng để sửa — tổng tự cập nhật theo số anh sửa. Để trống khi sửa = xoá sửa, dùng lại số tự tính."));
+          ktBody.appendChild(buildSettleTable("Bảng 1 — Giao hàng", groups.sang, "sang", kd.day));
+          ktBody.appendChild(buildSettleTable("Bảng 2 — Pick up", groups.pickup, "pickup", kd.day));
+          ktBody.appendChild(buildSettleTable("Bảng 3 — Bếp giao", groups.bep, "bep", kd.day));
+          ktBody.appendChild(buildSettleTable("Bảng 4 — Giao trưa", groups.trua, "trua", kd.day));
+          ktBody.appendChild(buildSettleTable("Bảng 5 — Giao tối", groups.toi, "toi", kd.day));
+          ktBody.appendChild(buildSettleTable("Bảng 6 — Ship", groups.ship, "ship", kd.day));
           var a = groups.sang.anhTra + groups.pickup.anhTra + groups.bep.anhTra + groups.trua.anhTra + groups.toi.anhTra + groups.ship.anhTra;
           var b = groups.sang.tiemNo + groups.pickup.tiemNo + groups.bep.tiemNo + groups.trua.tiemNo + groups.toi.tiemNo;
           var aEq = groups.sang.anhEq + groups.pickup.anhEq + groups.bep.anhEq + groups.trua.anhEq + groups.toi.anhEq;
@@ -8101,7 +8282,7 @@
    quay lai app / moi 5 phut, trang tu kiem tra version.json tren
    server — neu server co ban moi hon ban dang chay thi tu load
    lai 1 lan. Dien thoai khong con giu ban cu. */
-window.__BUILD__ = "20261203-1935";
+window.__BUILD__ = "20261203-1955";
 (function () {
   var KEY = "build-reloaded-for";
   function check() {
