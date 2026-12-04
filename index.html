@@ -900,7 +900,7 @@
          columns list what the CUSTOMER PAID on that channel. */
       .chris-head, .chris-line-cols {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) 66px 66px 66px;
+        grid-template-columns: minmax(0, 1fr) 58px 58px 64px 64px;
         column-gap: 6px;
         align-items: baseline;
       }
@@ -4954,18 +4954,32 @@
             head.appendChild(el("span", "", "Đơn"));
             head.appendChild(el("span", "", "Stripe"));
             head.appendChild(el("span", "", "Wix"));
-            head.appendChild(el("span", "", "Cash"));
+            head.appendChild(el("span", "", "Cash Thinh"));
+            head.appendChild(el("span", "", "Cash Bếp"));
             table.appendChild(head);
             res.rows.forEach(function (r) {
               var line = el("div", "chris-line chris-line-cols");
               line.appendChild(el("span", "chris-name", r.label));
-              ["stripe", "wix", "cash"].forEach(function (ch) {
+              ["stripe", "wix"].forEach(function (ch) {
                 if (r.channel === ch) {
                   line.appendChild(el("span", "chris-cell gross", fmtUsd2(r.gross)));
                 } else {
                   line.appendChild(el("span", "chris-cell dim", "–"));
                 }
               });
+              /* Cash split into two columns (Chris 2026-12-03): the
+                 row's cash lands under Cash Thinh when Chris holds it,
+                 under Cash Bếp when the shop holds it. */
+              if (r.channel === "cash" && !r.payeeShop) {
+                line.appendChild(el("span", "chris-cell gross", fmtUsd2(r.gross)));
+              } else {
+                line.appendChild(el("span", "chris-cell dim", "–"));
+              }
+              if (r.channel === "cash" && r.payeeShop) {
+                line.appendChild(el("span", "chris-cell gross", fmtUsd2(r.gross)));
+              } else {
+                line.appendChild(el("span", "chris-cell dim", "–"));
+              }
               table.appendChild(line);
             });
             chrisSummary.appendChild(table);
@@ -8087,7 +8101,7 @@
    quay lai app / moi 5 phut, trang tu kiem tra version.json tren
    server — neu server co ban moi hon ban dang chay thi tu load
    lai 1 lan. Dien thoai khong con giu ban cu. */
-window.__BUILD__ = "20261203-0958";
+window.__BUILD__ = "20261203-1935";
 (function () {
   var KEY = "build-reloaded-for";
   function check() {
