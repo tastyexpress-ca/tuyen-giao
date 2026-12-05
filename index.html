@@ -4104,6 +4104,18 @@
           var priceM = /\$\s*([\d]+(?:[.,]\d+)?)/.exec(name);
           if (priceM) {
             var unitPrice = parseFloat(priceM[1].replace(",", "."));
+            /* A $12 PREMIUM dish written as a priced món lẻ line
+               (e.g. "1x Bún riêu $12" in an all-món-lẻ order) is a
+               FOOD portion, not món lẻ: Chris's formula pays the
+               shop $8 flat and keeps $4 — the món lẻ money track
+               (80/20) invented 1.2 phần / $9.6 for Triet Dang's
+               2026-12-04 bún riêu (day showed 22.2 phần, Chris:
+               "Sao mà 22.2 vậy em"). Ship items never hit this:
+               their hải sản prices are $5.99 / $12.50, never $12. */
+            var bareName = name.replace(/\$\s*[\d]+(?:[.,]\d+)?/g, " ");
+            if (unitPrice === 12 && isPremiumDish(bareName)) {
+              return { type: "food", qty: qty, name: kitchenDishName(bareName) };
+            }
             return { type: "monle", money: qty * unitPrice, unit: unitPrice };
           }
           /* Kem lines are excluded from every money view. Besides
@@ -8282,7 +8294,7 @@
    quay lai app / moi 5 phut, trang tu kiem tra version.json tren
    server — neu server co ban moi hon ban dang chay thi tu load
    lai 1 lan. Dien thoai khong con giu ban cu. */
-window.__BUILD__ = "20261203-1955";
+window.__BUILD__ = "20261204-2132";
 (function () {
   var KEY = "build-reloaded-for";
   function check() {
