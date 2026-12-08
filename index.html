@@ -5684,7 +5684,7 @@
           if (g.indexOf("pick") !== -1) return { key: "pickup", heading: "PICK UP", tagClass: "tag-pickup", rank: 2 };
           if (g.indexOf("trưa") !== -1 || g.indexOf("trua") !== -1) return { key: "trua", heading: "GIAO TRƯA", tagClass: "tag-trua", rank: 1 };
           if (g.indexOf("tối") !== -1 || g.indexOf("toi") !== -1) return { key: "toi", heading: "GIAO TỐI", tagClass: "tag-toi", rank: 3 };
-          if (g.indexOf("order") !== -1 && (g.indexOf("bep") !== -1 || g.indexOf("bếp") !== -1)) return { key: "orderbep", heading: "ORDER TỪ BẾP", tagClass: "tag-bep", rank: 6 };
+          if (g.indexOf("order") !== -1 && (g.indexOf("bep") !== -1 || g.indexOf("bếp") !== -1)) return { key: "orderbep", heading: "LABEL ONLY", tagClass: "tag-bep", rank: 6 };
           if (g.indexOf("bep") !== -1 || g.indexOf("bếp") !== -1) return { key: "bep", heading: "BẾP GIAO", tagClass: "tag-bep", rank: 4 };
           return { key: "sang", heading: "GIAO SÁNG", tagClass: "tag-sang", rank: 0 };
         }
@@ -6682,7 +6682,7 @@
             { key: "toi", icon: "🌃", title: "Giao Tối" },
             { key: "pickup", icon: "🧺", title: "Pick Up" },
             { key: "bep", icon: "🌙", title: "Bếp Giao" },
-            { key: "orderbep", icon: "🍳", title: "Order Từ Bếp" }
+            { key: "orderbep", icon: "🍳", title: "Label Only" }
           ];
           var searching = kitchenSearch.value.replace(/^\s+|\s+$/g, "") !== "";
           var openGrp = searching ? null : currentKitchenGroup;
@@ -8303,7 +8303,7 @@
    quay lai app / moi 5 phut, trang tu kiem tra version.json tren
    server — neu server co ban moi hon ban dang chay thi tu load
    lai 1 lan. Dien thoai khong con giu ban cu. */
-window.__BUILD__ = "20261208-1505";
+window.__BUILD__ = "20261208-1510";
 (function () {
   var KEY = "build-reloaded-for";
   function check() {
