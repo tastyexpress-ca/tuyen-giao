@@ -4313,11 +4313,15 @@
         function kitchenSettlement(dayStr) {
           var orders = settlementOrders(dayStr);
           var groups = {};
-          ["sang", "pickup", "bep", "trua", "toi", "ship"].forEach(function (k) {
+          ["sang", "pickup", "bep", "trua", "toi", "ship", "orderbep"].forEach(function (k) {
             groups[k] = { rows: [], portions: 0, monLe: 0, anhTra: 0, tiemNo: 0, feesReturned: 0, anhEq: 0, shopEq: 0, trays: 0, trayDue: 0, nameOrder: [], nameTotals: {}, breakdown: "", shipFees: 0 };
           });
           orders.forEach(function (o) {
             var gkey = grpInfo(o.grp).key;
+            /* ORDER TỪ BẾP = the kitchen's own internal orders
+               (Chris 2026-12-08): they are cooked and listed, but
+               NEVER settle money with the shop — skip entirely. */
+            if (gkey === "orderbep") return;
             var g = groups[gkey];
             var portions = 0;
             var portionsDisp = 0;
@@ -4905,6 +4909,9 @@
           var shipTotal = 0;
           orders.forEach(function (o) {
             var gkey = grpInfo(o.grp).key;
+            /* ORDER TỪ BẾP never counts as Chris's money either
+               (Chris 2026-12-08 — không tính tiền với tiệm). */
+            if (gkey === "orderbep") return;
             var margin = 0;
             var sell = 0;
             var hasFood = false;
@@ -5677,6 +5684,7 @@
           if (g.indexOf("pick") !== -1) return { key: "pickup", heading: "PICK UP", tagClass: "tag-pickup", rank: 2 };
           if (g.indexOf("trưa") !== -1 || g.indexOf("trua") !== -1) return { key: "trua", heading: "GIAO TRƯA", tagClass: "tag-trua", rank: 1 };
           if (g.indexOf("tối") !== -1 || g.indexOf("toi") !== -1) return { key: "toi", heading: "GIAO TỐI", tagClass: "tag-toi", rank: 3 };
+          if (g.indexOf("order") !== -1 && (g.indexOf("bep") !== -1 || g.indexOf("bếp") !== -1)) return { key: "orderbep", heading: "ORDER TỪ BẾP", tagClass: "tag-bep", rank: 6 };
           if (g.indexOf("bep") !== -1 || g.indexOf("bếp") !== -1) return { key: "bep", heading: "BẾP GIAO", tagClass: "tag-bep", rank: 4 };
           return { key: "sang", heading: "GIAO SÁNG", tagClass: "tag-sang", rank: 0 };
         }
@@ -6673,7 +6681,8 @@
             { key: "trua", icon: "🌤️", title: "Giao Trưa" },
             { key: "toi", icon: "🌃", title: "Giao Tối" },
             { key: "pickup", icon: "🧺", title: "Pick Up" },
-            { key: "bep", icon: "🌙", title: "Bếp Giao" }
+            { key: "bep", icon: "🌙", title: "Bếp Giao" },
+            { key: "orderbep", icon: "🍳", title: "Order Từ Bếp" }
           ];
           var searching = kitchenSearch.value.replace(/^\s+|\s+$/g, "") !== "";
           var openGrp = searching ? null : currentKitchenGroup;
@@ -8294,7 +8303,7 @@
    quay lai app / moi 5 phut, trang tu kiem tra version.json tren
    server — neu server co ban moi hon ban dang chay thi tu load
    lai 1 lan. Dien thoai khong con giu ban cu. */
-window.__BUILD__ = "20261205-2110";
+window.__BUILD__ = "20261208-1505";
 (function () {
   var KEY = "build-reloaded-for";
   function check() {
