@@ -8277,6 +8277,15 @@
           loadData().then(function () {
             updateAppBadge();
             showView(homeView);
+            /* Deep link from a push notification (Chris 2026-12-08):
+               ?day=YYYY-MM-DD opens that kitchen day directly. */
+            try {
+              var linkDay = new URLSearchParams(window.location.search).get("day");
+              if (linkDay) {
+                var lkd = findKitchenDay(linkDay);
+                if (lkd) openKitchenDay(lkd);
+              }
+            } catch (e) { /* plain home view */ }
             setupRealtime();
           }, function (err) {
             if (err && err.status === 401) {
@@ -8313,7 +8322,7 @@
    quay lai app / moi 5 phut, trang tu kiem tra version.json tren
    server — neu server co ban moi hon ban dang chay thi tu load
    lai 1 lan. Dien thoai khong con giu ban cu. */
-window.__BUILD__ = "20261208-1915";
+window.__BUILD__ = "20261208-2115";
 (function () {
   var KEY = "build-reloaded-for";
   function check() {
