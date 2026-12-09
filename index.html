@@ -902,7 +902,7 @@
          columns list what the CUSTOMER PAID on that channel. */
       .chris-head, .chris-line-cols {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) 58px 58px 64px 64px;
+        grid-template-columns: minmax(0, 1fr) 52px 52px 52px 52px 60px 60px;
         column-gap: 6px;
         align-items: baseline;
       }
@@ -5044,7 +5044,7 @@
             rows.push({
               label: o.label || o.name || "",
               amount: amount, ship: ship, wixFee: wixFee, feeKind: feeKind,
-              channel: feeKind === "Wix" ? "wix" : (feeKind === "Stripe" ? "stripe" : "cash"),
+              channel: feeKind === "Wix" ? "wix" : (feeKind === "Stripe" ? "stripe" : (/zelle/i.test(String(o.note || "") + " " + String(o.label || "")) ? "zelle" : (/venmo/i.test(String(o.note || "") + " " + String(o.label || "")) ? "venmo" : "cash"))),
               gross: Math.round(gross * 100) / 100,
               payeeShop: payee === "shop"
             });
@@ -5058,10 +5058,13 @@
              Stripe (app/web card), Wix, or Cash (everything
              collected by hand). */
           var stripeTotal = 0, wixTotal = 0, cashTotal = 0;
+          var zelleTotal = 0, venmoTotal = 0;
           var cashAnhTotal = 0, cashBepTotal = 0;
           rows.forEach(function (r) {
             if (r.channel === "stripe") stripeTotal += r.gross;
             else if (r.channel === "wix") wixTotal += r.gross;
+            else if (r.channel === "zelle") zelleTotal += r.gross;
+            else if (r.channel === "venmo") venmoTotal += r.gross;
             else {
               cashTotal += r.gross;
               /* Cash split (Chris 2026-12-03): money handed to
@@ -5077,6 +5080,8 @@
             shipTotal: shipTotal,
             stripeTotal: Math.round(stripeTotal * 100) / 100,
             wixTotal: Math.round(wixTotal * 100) / 100,
+            zelleTotal: Math.round(zelleTotal * 100) / 100,
+            venmoTotal: Math.round(venmoTotal * 100) / 100,
             cashTotal: Math.round(cashTotal * 100) / 100,
             cashAnhTotal: Math.round(cashAnhTotal * 100) / 100,
             cashBepTotal: Math.round(cashBepTotal * 100) / 100,
@@ -5155,13 +5160,15 @@
             head.appendChild(el("span", "", "Đơn"));
             head.appendChild(el("span", "", "Stripe"));
             head.appendChild(el("span", "", "Wix"));
+            head.appendChild(el("span", "", "Zelle"));
+            head.appendChild(el("span", "", "Venmo"));
             head.appendChild(el("span", "", "Cash Thinh"));
             head.appendChild(el("span", "", "Cash Bếp"));
             table.appendChild(head);
             res.rows.forEach(function (r) {
               var line = el("div", "chris-line chris-line-cols");
               line.appendChild(el("span", "chris-name", r.label));
-              ["stripe", "wix"].forEach(function (ch) {
+              ["stripe", "wix", "zelle", "venmo"].forEach(function (ch) {
                 if (r.channel === ch) {
                   line.appendChild(el("span", "chris-cell gross", fmtUsd2(r.gross)));
                 } else {
@@ -5186,6 +5193,8 @@
             chrisSummary.appendChild(table);
             chrisSummary.appendChild(el("div", "chris-sum-line", "Tổng Stripe: " + fmtUsd2(res.stripeTotal)));
             chrisSummary.appendChild(el("div", "chris-sum-line", "Tổng Wix: " + fmtUsd2(res.wixTotal)));
+            chrisSummary.appendChild(el("div", "chris-sum-line", "Tổng Zelle: " + fmtUsd2(res.zelleTotal)));
+            chrisSummary.appendChild(el("div", "chris-sum-line", "Tổng Venmo: " + fmtUsd2(res.venmoTotal)));
             chrisSummary.appendChild(el("div", "chris-sum-line", "Tổng Cash trả anh: " + fmtUsd2(res.cashAnhTotal)));
             chrisSummary.appendChild(el("div", "chris-sum-line", "Tổng Cash trả bếp: " + fmtUsd2(res.cashBepTotal)));
           }
@@ -8304,7 +8313,7 @@
    quay lai app / moi 5 phut, trang tu kiem tra version.json tren
    server — neu server co ban moi hon ban dang chay thi tu load
    lai 1 lan. Dien thoai khong con giu ban cu. */
-window.__BUILD__ = "20261208-1535";
+window.__BUILD__ = "20261208-1915";
 (function () {
   var KEY = "build-reloaded-for";
   function check() {
