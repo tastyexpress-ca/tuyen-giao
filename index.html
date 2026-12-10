@@ -3870,6 +3870,18 @@
             photoInput.click();
           });
           photoRow.appendChild(photoBtn);
+          if (stop.phone) {
+            var smsBtn = el("button", "btn-photo", "✉️ NHẮN KHÁCH");
+            smsBtn.type = "button";
+            smsBtn.addEventListener("click", function () {
+              var msg = "Tasty Express: Đơn của bạn đã được giao xong ạ. Cảm ơn bạn đã ủng hộ!";
+              var firstThumb = photosEl.querySelector("a");
+              if (firstThumb) msg += "\nHình lúc giao: " + firstThumb.href;
+              var num = String(stop.phone).replace(/[^0-9]/g, "");
+              window.location.href = "sms:" + num + "?&body=" + encodeURIComponent(msg);
+            });
+            photoRow.appendChild(smsBtn);
+          }
           card.appendChild(photoRow);
           var photosEl = el("div", "stop-photos");
           photosEl.hidden = true;
@@ -8470,7 +8482,7 @@
    quay lai app / moi 5 phut, trang tu kiem tra version.json tren
    server — neu server co ban moi hon ban dang chay thi tu load
    lai 1 lan. Dien thoai khong con giu ban cu. */
-window.__BUILD__ = "20261210-0005";
+window.__BUILD__ = "20261210-0038";
 (function () {
   var KEY = "build-reloaded-for";
   function check() {
