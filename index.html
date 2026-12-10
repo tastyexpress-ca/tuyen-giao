@@ -3565,10 +3565,16 @@
 
         function renderRouteProgress() {
           var doneCount = 0;
+          var routeLetter = 0;
           currentStopEntries.forEach(function (entry) {
             var dayStr = currentRouteDay.day;
             var key = "stop-" + entry.stop.id;
             var isDone = getToggle(dayStr, key, "delivered");
+            /* Chris 2026-12-09: letters follow the live map route — pending
+               stops re-letter A, B, C… in route order; delivered stops
+               (off the map) show ✓. */
+            if (entry.badgeEl) entry.badgeEl.textContent = isDone ? "✓" : String.fromCharCode(65 + routeLetter);
+            if (!isDone) routeLetter++;
             var isPicked = getToggle(dayStr, key, "picked");
             var isCash = getToggle(dayStr, key, "cash");
             entry.card.classList.toggle("done", isDone);
@@ -3664,7 +3670,8 @@
           var card = el("article", "stop-card");
 
           var head = el("div", "stop-head");
-          head.appendChild(el("div", "badge", stop.badge || String.fromCharCode(65 + index)));
+          var badgeEl = el("div", "badge", stop.badge || String.fromCharCode(65 + index));
+          head.appendChild(badgeEl);
           var title = el("div", "stop-title");
           if (stop.phone) {
             /* Phone number is the card's main heading; the old heading
@@ -3743,7 +3750,7 @@
              nằm trên MỘT hàng thẳng (Chris 2026-10-29). */
           card.appendChild(actions);
 
-          return { card: card, stop: stop, order: index, foodBtn: foodBtn, doneBtn: doneBtn, cashBtn: cashBtn, dragHandle: dragHandle, searchText: ((stop.phone || "") + " " + (stop.label || "") + " " + (stop.name || "") + " " + (stop.address || "") + " " + (stop.items || "") + " " + (stop.money || "")).toLowerCase() };
+          return { card: card, stop: stop, order: index, badgeEl: badgeEl, foodBtn: foodBtn, doneBtn: doneBtn, cashBtn: cashBtn, dragHandle: dragHandle, searchText: ((stop.phone || "") + " " + (stop.label || "") + " " + (stop.name || "") + " " + (stop.address || "") + " " + (stop.items || "") + " " + (stop.money || "")).toLowerCase() };
         }
 
         /* Full-route directions URL for one day's stops (already in seq
@@ -8337,7 +8344,7 @@
    quay lai app / moi 5 phut, trang tu kiem tra version.json tren
    server — neu server co ban moi hon ban dang chay thi tu load
    lai 1 lan. Dien thoai khong con giu ban cu. */
-window.__BUILD__ = "20261209-2342";
+window.__BUILD__ = "20261209-2352";
 (function () {
   var KEY = "build-reloaded-for";
   function check() {
