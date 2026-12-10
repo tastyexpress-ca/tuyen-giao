@@ -3620,40 +3620,82 @@
         function stopPhotoUrl(path) {
           return SUPABASE_URL + "/storage/v1/object/public/delivery-proofs/" + path;
         }
-        /* Print invoice for a stop (Chris 2026-12-10): opens a clean
-           invoice page for the stop and brings up the print dialog —
-           the driver can print it or save/send it as a PDF. */
-        function escHtml(s) {
-          return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
-            return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+        /* Print invoice for a stop (Chris 2026-12-10): the SAME
+           receipt as the kitchen side — buildPrintReceipt rendered to
+           a 62mm PDF and shared/opened like the kitchen receipts.
+           App orders print from their web_orders row (identical to
+           the kitchen receipt); other stops are built from the stop
+           plus its kitchen row's dishes. */
+        function stopReceiptOrder(rd, stop) {
+          var m = /^Order app #(\d+)/i.exec(stop.label || "");
+          if (m) {
+            var list = webOrdersByDay[rd.day] || [];
+            for (var i = 0; i < list.length; i++) {
+              if (String(list[i].id) === m[1]) return list[i];
+            }
+          }
+          var ko = null;
+          (kitchenOrdersByDay[rd.day] || []).forEach(function (o) {
+            if (ko) return;
+            if (o.label && stop.label && o.label === stop.label) ko = o;
+            else if (o.name && stop.name && o.name === stop.name) ko = o;
           });
+          var items = [];
+          var dishes = ko && Array.isArray(ko.dishes) ? ko.dishes : (stop.items ? [stop.items] : []);
+          dishes.forEach(function (d) {
+            var s = String(d);
+            var qm = /^(\d+)x\s+/.exec(s);
+            var qty = qm ? parseInt(qm[1], 10) : 1;
+            var name = qm ? s.slice(qm[0].length) : s;
+            var price = 0;
+            var pm = /\$([0-9]+(?:\.[0-9]{2})?)/.exec(name);
+            if (pm) {
+              price = parseFloat(pm[1]);
+              name = name.replace(/\(món lẻ \$[0-9.]+\)/i, "").replace(/\s*\$[0-9]+(?:\.[0-9]{2})?\s*$/, "").trim();
+            }
+            items.push({ qty: qty, name: name, detail: "", price: price });
+          });
+          var tm = /\$([0-9]+(?:\.[0-9]{2})?)/.exec(stop.money || "");
+          return {
+            _metaLabel: stop.label || "",
+            customer_name: stop.name || stop.label || "",
+            phone: stop.phone || "",
+            day: rd.day,
+            weekday_label: rd.weekday_label || "",
+            method: "delivery",
+            shift: stop.shift === "trua" ? "Trưa" : (stop.shift === "toi" ? "Tối" : "Sáng"),
+            pickup_time: "",
+            address: stop.address || "",
+            items: items,
+            note: "",
+            subtotal: null,
+            delivery_fee: 0,
+            tax: null,
+            total: tm ? parseFloat(tm[1]) : null,
+            paid: /^Đã/.test(String(stop.money || ""))
+          };
         }
-        function printStopInvoice(rd, stop) {
-          var m = /\$([0-9]+(?:\.[0-9]{2})?)/.exec(stop.money || "");
-          var total = m ? "$" + m[1] : "";
-          var w = window.open("", "_blank");
-          if (!w) return;
-          var html = "<!DOCTYPE html><html><head><meta charset='utf-8'><title>Hoa don</title><style>"
-            + "body{font-family:-apple-system,Arial,sans-serif;padding:24px;color:#111;max-width:420px;margin:0 auto}"
-            + "h1{font-size:20px;margin:0 0 2px}p{margin:4px 0;font-size:14px}.big{font-size:18px;font-weight:800}"
-            + ".row{display:flex;justify-content:space-between;border-top:1px dashed #999;margin-top:10px;padding-top:10px}"
-            + ".foot{margin-top:18px;font-size:13px;color:#444}</style></head><body>"
-            + "<h1>TASTY EXPRESS</h1>"
-            + "<p>HOÁ ĐƠN GIAO HÀNG</p>"
-            + "<p>Ngày: " + escHtml(rd.weekday_label || "") + " · " + escHtml(rd.day) + "</p>"
-            + "<p>Khách: <b>" + escHtml(stop.name || stop.label || "") + "</b></p>"
-            + (stop.phone ? "<p>SĐT: " + escHtml(stop.phone) + "</p>" : "")
-            + (stop.address ? "<p>Địa chỉ: " + escHtml(stop.address) + "</p>" : "")
-            + "<p>Nội dung: " + escHtml(stop.items || "") + "</p>"
-            + "<div class='row'><span class='big'>Tổng</span><span class='big'>" + escHtml(total) + "</span></div>"
-            + "<p>Thanh toán: " + escHtml(stop.money || "") + "</p>"
-            + "<p class='foot'>Cảm ơn quý khách đã ủng hộ!<br>Order qua app hoặc qua phone 626-283-9994</p>"
-            + "</body></html>";
-          w.document.open();
-          w.document.write(html);
-          w.document.close();
-          w.focus();
-          setTimeout(function () { try { w.print(); } catch (e) {} }, 350);
+        function printStopReceipt(rd, stop) {
+          if (printPdfBusy) return;
+          var o = stopReceiptOrder(rd, stop);
+          printPdfBusy = true;
+          loadPdfLibs().then(function (ok) {
+            if (!ok) {
+              printPdfBusy = false;
+              showToast("⚠️ Tạo PDF cần có mạng — thử lại giúp em");
+              return;
+            }
+            buildReceiptPdf(o).then(function (pdf) {
+              printPdfBusy = false;
+              printArea.innerHTML = "";
+              if (!pdf) return;
+              deliverLabelsPdf(pdf.output("blob"), o.id ? "hoa-don-app-" + o.id + ".pdf" : "hoa-don-giao-hang.pdf");
+            }, function () {
+              printPdfBusy = false;
+              printArea.innerHTML = "";
+              showToast("⚠️ Không tạo được hoá đơn — thử lại giúp em");
+            });
+          });
         }
         function addStopPhotoThumb(stopId, row) {
           currentStopEntries.forEach(function (e) {
@@ -3919,7 +3961,7 @@
           }
           var printBtn = el("button", "btn-photo", "🖨 IN HOÁ ĐƠN");
           printBtn.type = "button";
-          printBtn.addEventListener("click", function () { printStopInvoice(rd, stop); });
+          printBtn.addEventListener("click", function () { printStopReceipt(rd, stop); });
           photoRow.appendChild(printBtn);
           card.appendChild(photoRow);
           var photosEl = el("div", "stop-photos");
@@ -6540,7 +6582,7 @@
             if (dp.length === 3) dstr = parseInt(dp[2], 10) + "/" + parseInt(dp[1], 10);
           }
           bodyBox.appendChild(el("div", "rc-meta",
-            "Order app #" + o.id + (o.weekday_label ? " · " + o.weekday_label : "") + (dstr ? " " + dstr : "")));
+            (o._metaLabel || ("Order app #" + o.id)) + (o.weekday_label ? " · " + o.weekday_label : "") + (dstr ? " " + dstr : "")));
           bodyBox.appendChild(el("div", "rc-name", o.customer_name || ""));
           if (o.phone) {
             bodyBox.appendChild(el("div", "pl-phone", "SĐT: " + o.phone));
@@ -6573,17 +6615,19 @@
             bodyBox.appendChild(el("div", "pl-note", "📝 " + o.note));
           }
 
-          bodyBox.appendChild(el("div", "rc-hr"));
           function trow(text, val, cls) {
             var r = el("div", "rc-row" + (cls ? " " + cls : ""));
             r.appendChild(el("span", null, text));
             r.appendChild(el("span", "rc-price", webMoney(val)));
             bodyBox.appendChild(r);
           }
-          trow("Tạm tính", o.subtotal);
-          if (Number(o.delivery_fee) > 0) trow("Phí giao", o.delivery_fee);
-          trow("Thuế", o.tax);
-          trow("TỔNG CỘNG", o.total, "rc-grand");
+          if (o.subtotal != null || o.tax != null || o.total != null) {
+            bodyBox.appendChild(el("div", "rc-hr"));
+            if (o.subtotal != null) trow("Tạm tính", o.subtotal);
+            if (Number(o.delivery_fee) > 0) trow("Phí giao", o.delivery_fee);
+            if (o.tax != null) trow("Thuế", o.tax);
+            if (o.total != null) trow("TỔNG CỘNG", o.total, "rc-grand");
+          }
 
           bodyBox.appendChild(el("div", "rc-paid",
             o.paid === true ? "✓ ĐÃ THANH TOÁN" : "⚠️ CHƯA THANH TOÁN"));
@@ -8521,7 +8565,7 @@
    quay lai app / moi 5 phut, trang tu kiem tra version.json tren
    server — neu server co ban moi hon ban dang chay thi tu load
    lai 1 lan. Dien thoai khong con giu ban cu. */
-window.__BUILD__ = "20261210-0047";
+window.__BUILD__ = "20261210-0053";
 (function () {
   var KEY = "build-reloaded-for";
   function check() {
