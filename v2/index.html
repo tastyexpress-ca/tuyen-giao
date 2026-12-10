@@ -248,6 +248,40 @@
         border-color: var(--fill);
         color: #0c1a0e;
       }
+      /* Delivery proof photos (Chris 2026-12-09) */
+      .btn-photo {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        min-height: 40px;
+        padding: 6px 4px;
+        border-radius: 12px;
+        font-size: 13px;
+        font-weight: 900;
+        letter-spacing: 0.02em;
+        background: var(--card);
+        color: var(--ink);
+        border: 2.5px solid var(--ink);
+        cursor: pointer;
+      }
+      .btn-photo:active { transform: scale(0.99); }
+      .stop-photos {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-top: 10px;
+      }
+      .stop-photos[hidden] { display: none; }
+      .stop-photo-thumb img {
+        width: 64px;
+        height: 64px;
+        object-fit: cover;
+        border-radius: 10px;
+        border: 1.5px solid var(--line);
+        display: block;
+      }
       .back-btn {
         background: var(--chip-bg);
         color: var(--header-ink);
@@ -3411,6 +3445,81 @@
         var currentStopEntries = [];
         var routeDoneDivider = null;
 
+        /* ---------- Delivery proof photos (Chris 2026-12-09) ----------
+           The driver taps 📷 CHỤP HÌNH on a stop card, takes a photo,
+           and it is resized, uploaded to the delivery-proofs bucket and
+           recorded in stop_photos; thumbnails stay on the card. */
+        var photoInput = document.createElement("input");
+        photoInput.type = "file";
+        photoInput.accept = "image/*";
+        photoInput.setAttribute("capture", "environment");
+        photoInput.style.display = "none";
+        document.body.appendChild(photoInput);
+        var pendingPhotoStopId = null;
+        photoInput.addEventListener("change", function () {
+          var file = photoInput.files && photoInput.files[0];
+          var stopId = pendingPhotoStopId;
+          pendingPhotoStopId = null;
+          if (!file || !stopId || !currentRouteDay) return;
+          var stop = null;
+          currentStopEntries.forEach(function (e) { if (e.stop.id === stopId) stop = e.stop; });
+          if (stop) processStopPhoto(file, currentRouteDay, stop);
+        });
+        function stopPhotoUrl(path) {
+          return SUPABASE_URL + "/storage/v1/object/public/delivery-proofs/" + path;
+        }
+        function addStopPhotoThumb(stopId, row) {
+          currentStopEntries.forEach(function (e) {
+            if (e.stop.id !== stopId || !e.photosEl) return;
+            var a = el("a", "stop-photo-thumb");
+            a.href = stopPhotoUrl(row.path);
+            a.target = "_blank";
+            a.rel = "noopener";
+            var im = document.createElement("img");
+            im.src = stopPhotoUrl(row.path);
+            im.alt = "Hình giao hàng";
+            a.appendChild(im);
+            e.photosEl.appendChild(a);
+            e.photosEl.hidden = false;
+            if (e.photoBtn) e.photoBtn.textContent = "📷 CHỤP HÌNH (" + e.photosEl.children.length + ")";
+          });
+        }
+        function loadStopPhotos(rd) {
+          dataGet("/rest/v1/stop_photos?select=*&day=eq." + encodeURIComponent(rd.day) + "&order=created_at.asc").then(function (rows) {
+            if (!currentRouteDay || currentRouteDay.day !== rd.day) return;
+            rows.forEach(function (row) { addStopPhotoThumb(row.stop_id, row); });
+          }).catch(function () {});
+        }
+        function processStopPhoto(file, rd, stop) {
+          var objUrl = URL.createObjectURL(file);
+          var img = new Image();
+          img.onload = function () {
+            var scale = Math.min(1, 1280 / Math.max(img.width, img.height));
+            var canvas = document.createElement("canvas");
+            canvas.width = Math.max(1, Math.round(img.width * scale));
+            canvas.height = Math.max(1, Math.round(img.height * scale));
+            canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+            URL.revokeObjectURL(objUrl);
+            if (!canvas.toBlob) return;
+            canvas.toBlob(function (blob) {
+              if (!blob) return;
+              var path = rd.day + "/" + stop.id + "-" + Date.now() + ".jpg";
+              apiFetch("/storage/v1/object/delivery-proofs/" + path, {
+                method: "POST",
+                headers: { "Content-Type": "image/jpeg", "x-upsert": "true" },
+                body: blob
+              }).then(function (r) {
+                if (!r.ok) throw new Error("upload-" + r.status);
+                return dataPost("/rest/v1/stop_photos", { day: rd.day, stop_id: stop.id, path: path });
+              }).then(function () {
+                if (currentRouteDay && currentRouteDay.day === rd.day) addStopPhotoThumb(stop.id, { path: path });
+              }).catch(function () {});
+            }, "image/jpeg", 0.82);
+          };
+          img.onerror = function () { URL.revokeObjectURL(objUrl); };
+          img.src = objUrl;
+        }
+
         function renderRouteProgress() {
           var doneCount = 0;
           var routeLetter = 0;
@@ -3598,7 +3707,23 @@
              nằm trên MỘT hàng thẳng (Chris 2026-10-29). */
           card.appendChild(actions);
 
-          return { card: card, stop: stop, order: index, badgeEl: badgeEl, foodBtn: foodBtn, doneBtn: doneBtn, cashBtn: cashBtn, dragHandle: dragHandle, searchText: ((stop.phone || "") + " " + (stop.label || "") + " " + (stop.name || "") + " " + (stop.address || "") + " " + (stop.items || "") + " " + (stop.money || "")).toLowerCase() };
+          /* Delivery proof photo (Chris 2026-12-09): its own row under
+             the action buttons; thumbnails appear below once uploaded. */
+          var photoRow = el("div", "actions");
+          var photoBtn = el("button", "btn-photo", "📷 CHỤP HÌNH");
+          photoBtn.type = "button";
+          photoBtn.addEventListener("click", function () {
+            pendingPhotoStopId = stop.id;
+            photoInput.value = "";
+            photoInput.click();
+          });
+          photoRow.appendChild(photoBtn);
+          card.appendChild(photoRow);
+          var photosEl = el("div", "stop-photos");
+          photosEl.hidden = true;
+          card.appendChild(photosEl);
+
+          return { card: card, stop: stop, order: index, badgeEl: badgeEl, photoBtn: photoBtn, photosEl: photosEl, foodBtn: foodBtn, doneBtn: doneBtn, cashBtn: cashBtn, dragHandle: dragHandle, searchText: ((stop.phone || "") + " " + (stop.label || "") + " " + (stop.name || "") + " " + (stop.address || "") + " " + (stop.items || "") + " " + (stop.money || "")).toLowerCase() };
         }
 
         /* Full-route directions URL for one day's stops (already in seq
@@ -3865,6 +3990,7 @@
           stopList.appendChild(routeDoneDivider);
           renderRouteProgress();
           applyRouteFilter();
+          loadStopPhotos(rd);
         }
 
         function openDay(rd, shift) {
@@ -7893,7 +8019,7 @@
    quay lai app / moi 5 phut, trang tu kiem tra version.json tren
    server — neu server co ban moi hon ban dang chay thi tu load
    lai 1 lan. Dien thoai khong con giu ban cu. */
-window.__BUILD__ = "20261209-2352";
+window.__BUILD__ = "20261210-0005";
 (function () {
   var KEY = "build-reloaded-for";
   function check() {
