@@ -3468,6 +3468,41 @@
         function stopPhotoUrl(path) {
           return SUPABASE_URL + "/storage/v1/object/public/delivery-proofs/" + path;
         }
+        /* Print invoice for a stop (Chris 2026-12-10): opens a clean
+           invoice page for the stop and brings up the print dialog —
+           the driver can print it or save/send it as a PDF. */
+        function escHtml(s) {
+          return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+            return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+          });
+        }
+        function printStopInvoice(rd, stop) {
+          var m = /\$([0-9]+(?:\.[0-9]{2})?)/.exec(stop.money || "");
+          var total = m ? "$" + m[1] : "";
+          var w = window.open("", "_blank");
+          if (!w) return;
+          var html = "<!DOCTYPE html><html><head><meta charset='utf-8'><title>Hoa don</title><style>"
+            + "body{font-family:-apple-system,Arial,sans-serif;padding:24px;color:#111;max-width:420px;margin:0 auto}"
+            + "h1{font-size:20px;margin:0 0 2px}p{margin:4px 0;font-size:14px}.big{font-size:18px;font-weight:800}"
+            + ".row{display:flex;justify-content:space-between;border-top:1px dashed #999;margin-top:10px;padding-top:10px}"
+            + ".foot{margin-top:18px;font-size:13px;color:#444}</style></head><body>"
+            + "<h1>TASTY EXPRESS</h1>"
+            + "<p>HOÁ ĐƠN GIAO HÀNG</p>"
+            + "<p>Ngày: " + escHtml(rd.weekday_label || "") + " · " + escHtml(rd.day) + "</p>"
+            + "<p>Khách: <b>" + escHtml(stop.name || stop.label || "") + "</b></p>"
+            + (stop.phone ? "<p>SĐT: " + escHtml(stop.phone) + "</p>" : "")
+            + (stop.address ? "<p>Địa chỉ: " + escHtml(stop.address) + "</p>" : "")
+            + "<p>Nội dung: " + escHtml(stop.items || "") + "</p>"
+            + "<div class='row'><span class='big'>Tổng</span><span class='big'>" + escHtml(total) + "</span></div>"
+            + "<p>Thanh toán: " + escHtml(stop.money || "") + "</p>"
+            + "<p class='foot'>Cảm ơn quý khách đã ủng hộ!<br>Order qua app hoặc qua phone 626-283-9994</p>"
+            + "</body></html>";
+          w.document.open();
+          w.document.write(html);
+          w.document.close();
+          w.focus();
+          setTimeout(function () { try { w.print(); } catch (e) {} }, 350);
+        }
         function addStopPhotoThumb(stopId, row) {
           currentStopEntries.forEach(function (e) {
             if (e.stop.id !== stopId || !e.photosEl) return;
@@ -3730,6 +3765,10 @@
             });
             photoRow.appendChild(smsBtn);
           }
+          var printBtn = el("button", "btn-photo", "🖨 IN HOÁ ĐƠN");
+          printBtn.type = "button";
+          printBtn.addEventListener("click", function () { printStopInvoice(rd, stop); });
+          photoRow.appendChild(printBtn);
           card.appendChild(photoRow);
           var photosEl = el("div", "stop-photos");
           photosEl.hidden = true;
@@ -8031,7 +8070,7 @@
    quay lai app / moi 5 phut, trang tu kiem tra version.json tren
    server — neu server co ban moi hon ban dang chay thi tu load
    lai 1 lan. Dien thoai khong con giu ban cu. */
-window.__BUILD__ = "20261210-0043";
+window.__BUILD__ = "20261210-0047";
 (function () {
   var KEY = "build-reloaded-for";
   function check() {
