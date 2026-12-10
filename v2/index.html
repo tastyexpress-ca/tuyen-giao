@@ -1344,10 +1344,6 @@
         border-top: 2px dashed var(--line);
         padding-top: 12px;
       }
-      /* Chris 2026-12-09: a delivered stop leaves the route entirely. */
-      .stop-card.route-gone {
-        display: none;
-      }
       .k-card {
         background: var(--card);
         border: 1.5px solid var(--line);
@@ -3424,7 +3420,6 @@
             var isPicked = getToggle(dayStr, key, "picked");
             var isCash = getToggle(dayStr, key, "cash");
             entry.card.classList.toggle("done", isDone);
-            entry.card.classList.toggle("route-gone", isDone);
             /* Pending stops keep route order on top; delivered stops sink below but stay visible. */
             entry.card.style.order = isDone ? String(100 + entry.order) : String(entry.dispOrder != null ? entry.dispOrder : entry.order);
             entry.doneBtn.textContent = isDone ? "✅ ĐÃ GIAO" : "☐ ĐÃ GIAO";
@@ -3439,7 +3434,7 @@
             }
             if (isDone) doneCount++;
           });
-          if (routeDoneDivider) routeDoneDivider.hidden = true;
+          if (routeDoneDivider) routeDoneDivider.hidden = doneCount === 0;
           var counts = driverCounts(currentRouteDay.day, currentRouteShift);
           var total = currentStopEntries.length;
           fill.style.width = (total ? (doneCount / total) * 100 : 0) + "%";
@@ -3489,8 +3484,10 @@
           }
           if (routeDoneDivider) {
             if (q) {
-              /* Delivered stops are out of the route — the divider never shows. */
-              routeDoneDivider.hidden = true;
+              var anyDoneVisible = currentStopEntries.some(function (entry) {
+                return entry.card.style.display !== "none" && currentRouteDay && getToggle(currentRouteDay.day, "stop-" + entry.stop.id, "delivered");
+              });
+              routeDoneDivider.hidden = !anyDoneVisible;
             } else {
               renderRouteProgress();
             }
@@ -7889,7 +7886,7 @@
    quay lai app / moi 5 phut, trang tu kiem tra version.json tren
    server — neu server co ban moi hon ban dang chay thi tu load
    lai 1 lan. Dien thoai khong con giu ban cu. */
-window.__BUILD__ = "20261209-2335";
+window.__BUILD__ = "20261209-2342";
 (function () {
   var KEY = "build-reloaded-for";
   function check() {
