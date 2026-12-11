@@ -4035,7 +4035,7 @@
                 fetch(firstThumb.href).then(function (r) { return r.blob(); }).then(function (blob) {
                   var file = new File([blob], "hinh-luc-giao.jpg", { type: blob.type || "image/jpeg" });
                   if (navigator.canShare({ files: [file] })) {
-                    navigator.share({ files: [file], text: msg }).catch(function () {});
+                    navigator.share({ files: [file], text: msg + "\n\nHình lúc giao:" }).catch(function () {});
                   } else openSms();
                 }).catch(function () { openSms(); });
               } else openSms();
@@ -8697,7 +8697,7 @@
    quay lai app / moi 5 phut, trang tu kiem tra version.json tren
    server — neu server co ban moi hon ban dang chay thi tu load
    lai 1 lan. Dien thoai khong con giu ban cu. */
-window.__BUILD__ = "20261211-1020";
+window.__BUILD__ = "20261211-1022";
 (function () {
   var KEY = "build-reloaded-for";
   function check() {
