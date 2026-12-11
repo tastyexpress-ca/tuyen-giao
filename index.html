@@ -6243,6 +6243,21 @@
           });
           actions.appendChild(printBtn);
 
+          /* ✉️ NHẮN KHÁCH — chỉ đơn PICK UP có SĐT (Chris 2026-12-11):
+             bếp bấm để nhắn khách đơn đã sẵn sàng, mở app tin nhắn
+             của máy đang dùng với số khách + mẫu tin có sẵn. */
+          if (info.key === "pickup" && order.phone) {
+            var kSmsBtn = el("button", "btn-print");
+            kSmsBtn.type = "button";
+            kSmsBtn.innerHTML = '<span class="ai">✉️</span><span>Nhắn khách</span>';
+            kSmsBtn.addEventListener("click", function () {
+              var kMsg = "Tasty Express: Đơn của bạn đã sẵn sàng rồi ạ 🍱 Bạn ghé lấy giúp bên mình nhé! 📍 14131 Roxanne Dr, Westminster, CA 92683 · Hotline 626-283-9994";
+              var kNum = String(order.phone).replace(/[^0-9]/g, "");
+              window.location.href = "sms:" + kNum + "?&body=" + encodeURIComponent(kMsg);
+            });
+            actions.appendChild(kSmsBtn);
+          }
+
           var searchText = ((order.label || "") + " " + (order.name || "") + " " + (order.phone || "")).toLowerCase();
           return { card: card, order: order, isDone: isDone, searchText: searchText, headEl: null };
         }
@@ -8682,7 +8697,7 @@
    quay lai app / moi 5 phut, trang tu kiem tra version.json tren
    server — neu server co ban moi hon ban dang chay thi tu load
    lai 1 lan. Dien thoai khong con giu ban cu. */
-window.__BUILD__ = "20261211-1015";
+window.__BUILD__ = "20261211-1020";
 (function () {
   var KEY = "build-reloaded-for";
   function check() {
