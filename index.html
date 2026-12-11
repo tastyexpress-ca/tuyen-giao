@@ -6240,7 +6240,7 @@
             kSmsBtn.type = "button";
             kSmsBtn.innerHTML = '<span class="ai">✉️</span><span>Nhắn khách</span>';
             kSmsBtn.addEventListener("click", function () {
-              var kMsg = "Tasty Express: Đơn của bạn đã sẵn sàng rồi ạ 🍱 Bạn ghé lấy giúp bên mình nhé! 📍 14131 Roxanne Dr, Westminster, CA 92683 · Hotline 626-283-9994";
+              var kMsg = "Đây là tin nhắn tự động, vui lòng không nhắn lại 🤖\n\nTasty Express: Đơn của bạn đã được giao xong ạ 🍱 Cảm ơn bạn đã ủng hộ! ❤️\n\nChúc quý khách dùng bữa ngon miệng! 😋\n\nOrder qua app tasty express: https://tastyexpress-ca.github.io/tuyen-giao/gioi-thieu/\n\nhoặc qua facebook https://www.facebook.com/1728979184\n\nhot line 626-283-9994";
               var kNum = String(order.phone).replace(/[^0-9]/g, "");
               window.location.href = "sms:" + kNum + "?&body=" + encodeURIComponent(kMsg);
             });
@@ -8686,7 +8686,7 @@
    quay lai app / moi 5 phut, trang tu kiem tra version.json tren
    server — neu server co ban moi hon ban dang chay thi tu load
    lai 1 lan. Dien thoai khong con giu ban cu. */
-window.__BUILD__ = "20261211-1039";
+window.__BUILD__ = "20261211-1514";
 (function () {
   var KEY = "build-reloaded-for";
   function check() {
