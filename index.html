@@ -967,6 +967,8 @@
       }
       .chris-cell.gross { color: var(--ink); font-weight: 800; }
       .chris-cell.dim { color: var(--muted); font-weight: 600; opacity: .4; }
+      .chris-cell.kt-edit { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+      .chris-cell.kt-edited { font-weight: 900; background: rgba(255, 176, 0, .16); border-radius: 4px; }
       .chris-total {
         display: flex;
         justify-content: space-between;
@@ -3268,6 +3270,76 @@
           postSettleEdit(day, oid, field, v).then(function () {}, fail);
         }
 
+        /* Chris page channel-table edits (Chris 2026-12-10 — "em làm
+           cho anh số liệu có thể sửa được"): a row's GROSS amount and
+           its channel in 💳 KHÁCH ĐÃ TRẢ THEO KÊNH are stored as
+           settle_edits overrides — field "gross" (the amount) and
+           field "chan" (a channel code: 1 Stripe · 2 Wix · 3 Zelle ·
+           4 Venmo · 5 Cash trả anh · 6 Cash trả bếp). chrisDayProfit
+           applies them before summing the channel totals, so the
+           totals follow every edit. Same optimistic save pattern as
+           editSettleCell; an empty prompt answer deletes the gross
+           override, and moving a row back to its auto-detected
+           channel deletes the chan override. */
+        function chrisChanCode(channel, payeeShop) {
+          if (channel === "stripe") return 1;
+          if (channel === "wix") return 2;
+          if (channel === "zelle") return 3;
+          if (channel === "venmo") return 4;
+          return payeeShop ? 6 : 5;
+        }
+        function editChrisGross(day, oid, curVal) {
+          var ans = window.prompt("Sửa số tiền khách đã trả (để trống = xoá sửa, dùng lại số tự tính):",
+            typeof curVal === "number" && curVal !== 0 ? String(curVal) : "");
+          if (ans === null) return;
+          ans = String(ans).trim().replace(",", ".");
+          var key = settleOvKey(day, oid, "gross");
+          var had = Object.prototype.hasOwnProperty.call(settleEditMap, key);
+          var prev = settleEditMap[key];
+          var fail = function () {
+            if (had) settleEditMap[key] = prev;
+            else delete settleEditMap[key];
+            showToast("⚠️ Chưa lưu được — kiểm tra mạng rồi bấm lại nhé");
+            renderChrisPage();
+          };
+          if (ans === "") {
+            delete settleEditMap[key];
+            renderChrisPage();
+            deleteSettleEdit(day, oid, "gross").then(function () {}, fail);
+            return;
+          }
+          var v = parseFloat(ans);
+          if (!isFinite(v) || v < 0) {
+            showToast("Số chưa hợp lệ");
+            return;
+          }
+          v = Math.round(v * 100) / 100;
+          settleEditMap[key] = v;
+          renderChrisPage();
+          postSettleEdit(day, oid, "gross", v).then(function () {}, fail);
+        }
+        function moveChrisChannel(day, oid, label, code, autoCode, chanName) {
+          if (!window.confirm("Chuyển đơn " + label + " sang " + chanName + "?")) return;
+          var key = settleOvKey(day, oid, "chan");
+          var had = Object.prototype.hasOwnProperty.call(settleEditMap, key);
+          var prev = settleEditMap[key];
+          var fail = function () {
+            if (had) settleEditMap[key] = prev;
+            else delete settleEditMap[key];
+            showToast("⚠️ Chưa lưu được — kiểm tra mạng rồi bấm lại nhé");
+            renderChrisPage();
+          };
+          if (code === autoCode) {
+            delete settleEditMap[key];
+            renderChrisPage();
+            deleteSettleEdit(day, oid, "chan").then(function () {}, fail);
+            return;
+          }
+          settleEditMap[key] = code;
+          renderChrisPage();
+          postSettleEdit(day, oid, "chan", code).then(function () {}, fail);
+        }
+
         /* ---------- Formatting helpers ---------- */
         function fmtDM(day) {
           var p = String(day || "").split("-");
@@ -5193,10 +5265,23 @@
                 var sCharged = web ? (Number(web.total) || 0) : Math.round((sSell + sFee) * 1.0875 * 100) / 100;
                 var sWix = Math.round((sCharged * 0.029 + 0.30) * 100) / 100;
                 var sMarginNet = Math.max(0, Math.round((sMargin - sWix) * 100) / 100);
+                var sGross = Math.round(sCharged * 100) / 100;
+                var sChan = "stripe", sPayeeShop = false, sGrossEd = false, sChanEd = false;
+                var sGOv = settleEditMap[settleOvKey(dayStr, o.id, "gross")];
+                if (typeof sGOv === "number" && isFinite(sGOv)) { sGross = sGOv; sGrossEd = true; }
+                var sCOv = settleEditMap[settleOvKey(dayStr, o.id, "chan")];
+                if (typeof sCOv === "number" && sCOv >= 1 && sCOv <= 6) {
+                  sChan = ["stripe", "wix", "zelle", "venmo", "cash", "cash"][sCOv - 1];
+                  sPayeeShop = sCOv === 6;
+                  sChanEd = true;
+                }
                 rows.push({
+                  oid: o.id,
                   label: o.label || o.name || "",
-                  amount: Math.round((sMarginNet + sFee) * 100) / 100, ship: sFee, wixFee: sWix, feeKind: "Stripe", channel: "stripe",
-                  gross: Math.round(sCharged * 100) / 100
+                  amount: Math.round((sMarginNet + sFee) * 100) / 100, ship: sFee, wixFee: sWix, feeKind: "Stripe", channel: sChan,
+                  gross: sGross, payeeShop: sPayeeShop,
+                  autoChannel: "stripe", autoPayeeShop: false,
+                  grossEdited: sGrossEd, chanEdited: sChanEd
                 });
                 profitTotal += sMarginNet;
                 shipTotal += sFee;
@@ -5282,12 +5367,27 @@
             } else {
               gross = Math.round((sell + fee) * 100) / 100;
             }
+            var autoChan = feeKind === "Wix" ? "wix" : (feeKind === "Stripe" ? "stripe" : (/zelle/i.test(String(o.note || "") + " " + String(o.label || "")) ? "zelle" : (/venmo/i.test(String(o.note || "") + " " + String(o.label || "")) ? "venmo" : "cash")));
+            var autoPayeeShop = payee === "shop";
+            var rGross = Math.round(gross * 100) / 100;
+            var rChan = autoChan, rPayeeShop = autoPayeeShop, rGrossEd = false, rChanEd = false;
+            var gOv = settleEditMap[settleOvKey(dayStr, o.id, "gross")];
+            if (typeof gOv === "number" && isFinite(gOv)) { rGross = gOv; rGrossEd = true; }
+            var cOv = settleEditMap[settleOvKey(dayStr, o.id, "chan")];
+            if (typeof cOv === "number" && cOv >= 1 && cOv <= 6) {
+              rChan = ["stripe", "wix", "zelle", "venmo", "cash", "cash"][cOv - 1];
+              rPayeeShop = cOv === 6;
+              rChanEd = true;
+            }
             rows.push({
+              oid: o.id,
               label: o.label || o.name || "",
               amount: amount, ship: ship, wixFee: wixFee, feeKind: feeKind,
-              channel: feeKind === "Wix" ? "wix" : (feeKind === "Stripe" ? "stripe" : (/zelle/i.test(String(o.note || "") + " " + String(o.label || "")) ? "zelle" : (/venmo/i.test(String(o.note || "") + " " + String(o.label || "")) ? "venmo" : "cash"))),
-              gross: Math.round(gross * 100) / 100,
-              payeeShop: payee === "shop"
+              channel: rChan,
+              gross: rGross,
+              payeeShop: rPayeeShop,
+              autoChannel: autoChan, autoPayeeShop: autoPayeeShop,
+              grossEdited: rGrossEd, chanEdited: rChanEd
             });
             profitTotal += marginNet;
             shipTotal += ship;
@@ -5409,26 +5509,32 @@
             res.rows.forEach(function (r) {
               var line = el("div", "chris-line chris-line-cols");
               line.appendChild(el("span", "chris-name", r.label));
-              ["stripe", "wix", "zelle", "venmo"].forEach(function (ch) {
-                if (r.channel === ch) {
-                  line.appendChild(el("span", "chris-cell gross", fmtUsd2(r.gross)));
-                } else {
-                  line.appendChild(el("span", "chris-cell dim", "–"));
-                }
-              });
               /* Cash split into two columns (Chris 2026-12-03): the
                  row's cash lands under Cash Thinh when Chris holds it,
-                 under Cash Bếp when the shop holds it. */
-              if (r.channel === "cash" && !r.payeeShop) {
-                line.appendChild(el("span", "chris-cell gross", fmtUsd2(r.gross)));
-              } else {
-                line.appendChild(el("span", "chris-cell dim", "–"));
+                 under Cash Bếp when the shop holds it. Every money
+                 cell is tappable (Chris 2026-12-10): tapping the
+                 amount edits it; tapping an empty cell moves the
+                 row's money into that channel. The edits are
+                 settle_edits overrides, so the totals below follow. */
+              var autoCode = chrisChanCode(r.autoChannel || r.channel, r.autoPayeeShop || false);
+              function chanCell(code, chanName, isAmt) {
+                var c = el("span", "chris-cell " + (isAmt ? "gross" : "dim") +
+                  ((isAmt && (r.grossEdited || r.chanEdited)) ? " kt-edited" : ""), isAmt ? fmtUsd2(r.gross) : "–");
+                if (r.oid != null) {
+                  c.classList.add("kt-edit");
+                  c.addEventListener("click", function () {
+                    if (isAmt) editChrisGross(kd.day, r.oid, r.gross);
+                    else moveChrisChannel(kd.day, r.oid, r.label, code, autoCode, chanName);
+                  });
+                }
+                return c;
               }
-              if (r.channel === "cash" && r.payeeShop) {
-                line.appendChild(el("span", "chris-cell gross", fmtUsd2(r.gross)));
-              } else {
-                line.appendChild(el("span", "chris-cell dim", "–"));
-              }
+              line.appendChild(chanCell(1, "Stripe", r.channel === "stripe"));
+              line.appendChild(chanCell(2, "Wix", r.channel === "wix"));
+              line.appendChild(chanCell(3, "Zelle", r.channel === "zelle"));
+              line.appendChild(chanCell(4, "Venmo", r.channel === "venmo"));
+              line.appendChild(chanCell(5, "Cash trả anh", r.channel === "cash" && !r.payeeShop));
+              line.appendChild(chanCell(6, "Cash trả bếp", r.channel === "cash" && r.payeeShop));
               table.appendChild(line);
             });
             chrisSummary.appendChild(table);
@@ -8565,7 +8671,7 @@
    quay lai app / moi 5 phut, trang tu kiem tra version.json tren
    server — neu server co ban moi hon ban dang chay thi tu load
    lai 1 lan. Dien thoai khong con giu ban cu. */
-window.__BUILD__ = "20261210-0053";
+window.__BUILD__ = "20261210-1838";
 (function () {
   var KEY = "build-reloaded-for";
   function check() {
