@@ -397,6 +397,7 @@
     "Cá kho tộ": "Clay-pot braised fish",
     "Cá kèo kho rau răm": "Braised goby with Vietnamese coriander",
     "Cá bớp kho": "Clay-pot braised cobia",
+    "Cá ngừ kho": "Braised tuna",
     "Cá thu chiên sốt cà chua": "Fried mackerel with tomato sauce",
     "Cá ngừ kho thơm": "Tuna braised with pineapple",
     "Cá nục chiên": "Fried mackerel scad",
