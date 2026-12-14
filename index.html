@@ -8324,6 +8324,9 @@
         document.getElementById("openCustomersBtn").addEventListener("click", function () {
           renderCustomers();
           showView(customersView);
+          /* Tự động cập nhật: tải lại dữ liệu mới nhất rồi vẽ lại —
+             khách mới order là tự có mặt trong danh sách. */
+          loadData().then(function () { renderCustomers(); }, function () {});
         });
         document.getElementById("customersBackBtn").addEventListener("click", function () {
           showView(homeView);
@@ -8815,7 +8818,7 @@
    quay lai app / moi 5 phut, trang tu kiem tra version.json tren
    server — neu server co ban moi hon ban dang chay thi tu load
    lai 1 lan. Dien thoai khong con giu ban cu. */
-window.__BUILD__ = "20261213-2003";
+window.__BUILD__ = "20261213-2014";
 (function () {
   var KEY = "build-reloaded-for";
   function check() {
