@@ -1700,6 +1700,30 @@
         cursor: pointer;
       }
       .btn-print:active { background: var(--line); }
+      /* Khách đã order: mỗi khách 1 thẻ, nút nhắn tin nằm bên phải */
+      .cust-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        cursor: default;
+      }
+      .cust-info { flex: 1; min-width: 0; }
+      .cust-name { font-size: 18px; font-weight: 800; line-height: 1.3; }
+      .cust-meta { font-size: 14px; opacity: 0.75; margin-top: 2px; }
+      .cust-msg {
+        flex: 0 0 auto;
+        min-height: 48px;
+        padding: 8px 14px;
+        border-radius: 12px;
+        font-size: 15px;
+        font-weight: 800;
+        background: var(--accent-soft);
+        color: var(--accent-strong);
+        border: 1.5px solid var(--line);
+        cursor: pointer;
+      }
+      .cust-msg:active { background: var(--line); }
+      .cust-msg[disabled] { opacity: 0.45; cursor: default; }
       /* "🖨 In tất cả" in the kitchen day header: builds ONE PDF for
          the open day — one page per order, every page the fixed
          label size 62mm × 101.6mm (2.44in × 4in) — and shares /
@@ -2213,6 +2237,14 @@
             </span>
             <span class="section-arrow" aria-hidden="true">→</span>
           </button>
+          <button type="button" class="section-card" id="openCustomersBtn">
+            <span class="section-icon" aria-hidden="true">👥</span>
+            <span>
+              <span class="section-title">Khách đã order</span>
+              <span class="section-sub">Danh sách khách đã order · nhắn tin báo menu tuần mới</span>
+            </span>
+            <span class="section-arrow" aria-hidden="true">→</span>
+          </button>
           <button type="button" class="section-card" id="shareAppBtn">
             <span class="section-icon" aria-hidden="true">📤</span>
             <span>
@@ -2222,6 +2254,24 @@
             <span class="section-arrow" aria-hidden="true">→</span>
           </button>
         </div>
+      </div>
+    </div>
+
+    <!-- ================= CUSTOMERS VIEW (Khách đã order) ================= -->
+    <div id="customersView" hidden>
+      <header>
+        <div class="wrap">
+          <button type="button" class="back-btn" id="customersBackBtn">← Trang chủ</button> <button type="button" class="back-btn" onclick="location.reload()">🔄 Làm mới</button>
+          <div class="brand">Think's Kitchen <span class="route-name">· Khách đã order</span></div>
+          <div class="dayline">👥 Khách đã order</div>
+          <div class="origin">Bấm nút ✉️ Nhắn tin bên cạnh tên khách để báo khách menu của tuần mới</div>
+        </div>
+      </header>
+      <div class="wrap">
+        <div class="day-list" id="customerList"></div>
+        <footer>
+          <p class="fineprint">Danh sách gồm các khách đã order trong 30 ngày gần nhất (trên app bếp và order online đã thanh toán).</p>
+        </footer>
       </div>
     </div>
 
@@ -2807,6 +2857,8 @@
         var kitchenView = document.getElementById("kitchenView");
         var entryView = document.getElementById("entryView");
         var shipListView = document.getElementById("shipListView");
+        var customersView = document.getElementById("customersView");
+        var customerList = document.getElementById("customerList");
         var shipView = document.getElementById("shipView");
         var shipDayList = document.getElementById("shipDayList");
         var shipDayline = document.getElementById("shipDayline");
@@ -2848,7 +2900,7 @@
         var dynamicPageStyle = document.getElementById("dynamicPageStyle");
         var toastTimer = null;
 
-        var ALL_VIEWS = [loadingView, loginView, errorView, homeView, driverView, routeView, totalsView, kitchenTotalsView, chrisView, chrisMonthView, kitchenListView, kitchenView, entryView, dishesView, dishFormView, shipListView, shipView];
+        var ALL_VIEWS = [loadingView, loginView, errorView, homeView, driverView, routeView, totalsView, kitchenTotalsView, chrisView, chrisMonthView, kitchenListView, kitchenView, entryView, dishesView, dishFormView, shipListView, shipView, customersView];
         var currentView = null;
         function showView(v) {
           currentView = v;
@@ -8199,6 +8251,86 @@
           resetEntryForm();
           showView(entryView);
         });
+        /* ---------- Khách đã order (Chris 2026-12-13) ----------
+           Tab ở Trang chủ: liệt kê các khách đã order qua bên mình
+           (app bếp + order online đã thanh toán, 30 ngày gần nhất),
+           mỗi khách 1 nút ✉️ Nhắn tin mở app tin nhắn của máy với
+           sẵn nội dung báo menu của tuần mới. */
+        var NEW_WEEK_MENU_MSG = "Tasty Express: Menu tuần mới của Think's Kitchen đã có rồi ạ 😊 Mình xem menu rồi nhắn đặt trước giúp bên mình nhé!\n\n📱 Đặt qua app: https://tastyexpress-ca.github.io/tuyen-giao/gioi-thieu/\n🌐 Order online: https://www.creameryace.com\n📞 Hot line: 626-283-9994";
+        function collectCustomers() {
+          var map = {};
+          function add(name, phone, day) {
+            name = String(name == null ? "" : name).trim();
+            phone = String(phone == null ? "" : phone).trim();
+            if (!name && !phone) return;
+            var digits = phone.replace(/[^0-9]/g, "");
+            var key = digits ? "p:" + digits.slice(-10) : "n:" + name.toLowerCase();
+            var cur = map[key];
+            if (!cur) {
+              map[key] = { name: name, phone: phone, lastDay: day, count: 1 };
+            } else {
+              cur.count++;
+              if (day > cur.lastDay) cur.lastDay = day;
+              if (!cur.name && name) cur.name = name;
+              if (!cur.phone && phone) cur.phone = phone;
+            }
+          }
+          Object.keys(kitchenOrdersByDay).forEach(function (day) {
+            (kitchenOrdersByDay[day] || []).forEach(function (o) {
+              if (o.grp === "ORDER TỪ BẾP") return;
+              add(o.name || o.label, o.phone, day);
+            });
+          });
+          Object.keys(webOrdersByDay).forEach(function (day) {
+            (webOrdersByDay[day] || []).forEach(function (o) {
+              add(o.customer_name, o.phone, day);
+            });
+          });
+          return Object.keys(map).map(function (k) { return map[k]; }).sort(function (a, b) {
+            if (a.lastDay !== b.lastDay) return a.lastDay < b.lastDay ? 1 : -1;
+            return a.name.localeCompare(b.name);
+          });
+        }
+        function renderCustomers() {
+          customerList.innerHTML = "";
+          var list = collectCustomers();
+          if (!list.length) {
+            customerList.appendChild(el("div", "day-card", "Chưa có khách nào order trong 30 ngày gần nhất."));
+            return;
+          }
+          list.forEach(function (c) {
+            var card = el("div", "day-card cust-row");
+            var info = el("div", "cust-info");
+            info.appendChild(el("div", "cust-name", c.name || c.phone));
+            var parts = [];
+            if (c.phone) parts.push("SĐT " + c.phone);
+            var dm = String(c.lastDay || "").split("-");
+            if (dm.length === 3) parts.push("order gần nhất " + Number(dm[2]) + "/" + Number(dm[1]));
+            parts.push(c.count + " đơn");
+            info.appendChild(el("div", "cust-meta", parts.join(" · ")));
+            card.appendChild(info);
+            var btn = el("button", "cust-msg", "✉️ Nhắn tin");
+            btn.type = "button";
+            if (c.phone) {
+              btn.addEventListener("click", function () {
+                var num = c.phone.replace(/[^0-9]/g, "");
+                window.location.href = "sms:" + num + "?&body=" + encodeURIComponent(NEW_WEEK_MENU_MSG);
+              });
+            } else {
+              btn.disabled = true;
+              btn.textContent = "Chưa có SĐT";
+            }
+            card.appendChild(btn);
+            customerList.appendChild(card);
+          });
+        }
+        document.getElementById("openCustomersBtn").addEventListener("click", function () {
+          renderCustomers();
+          showView(customersView);
+        });
+        document.getElementById("customersBackBtn").addEventListener("click", function () {
+          showView(homeView);
+        });
         document.getElementById("shareAppBtn").addEventListener("click", function () {
           var shareUrl = "https://tastyexpress-ca.github.io/tuyen-giao/";
           if (navigator.share) {
@@ -8686,7 +8818,7 @@
    quay lai app / moi 5 phut, trang tu kiem tra version.json tren
    server — neu server co ban moi hon ban dang chay thi tu load
    lai 1 lan. Dien thoai khong con giu ban cu. */
-window.__BUILD__ = "20261212-1546";
+window.__BUILD__ = "20261213-1948";
 (function () {
   var KEY = "build-reloaded-for";
   function check() {
