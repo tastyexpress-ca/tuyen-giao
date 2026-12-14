@@ -2270,7 +2270,7 @@
       <div class="wrap">
         <div class="day-list" id="customerList"></div>
         <footer>
-          <p class="fineprint">Danh sách gồm các khách đã order trong 30 ngày gần nhất (trên app bếp và order online đã thanh toán).</p>
+          <p class="fineprint">Danh sách gồm các khách đã order qua phone và Messenger trong 30 ngày gần nhất (không gồm đơn app online / Wix).</p>
         </footer>
       </div>
     </div>
@@ -8252,10 +8252,10 @@
           showView(entryView);
         });
         /* ---------- Khách đã order (Chris 2026-12-13) ----------
-           Tab ở Trang chủ: liệt kê các khách đã order qua bên mình
-           (app bếp + order online đã thanh toán, 30 ngày gần nhất),
-           mỗi khách 1 nút ✉️ Nhắn tin mở app tin nhắn của máy với
-           sẵn nội dung báo menu của tuần mới. */
+           Tab ở Trang chủ: liệt kê các khách đã order QUA PHONE VÀ
+           MESSENGER (đơn trực tiếp lên app bếp — không gồm đơn app
+           online / Wix), mỗi khách 1 nút ✉️ Nhắn tin mở app tin nhắn
+           của máy với sẵn nội dung báo menu của tuần mới. */
         var NEW_WEEK_MENU_MSG = "Tasty Express: Menu tuần mới của Think's Kitchen đã có rồi ạ 😊 Mình xem menu rồi nhắn đặt trước giúp bên mình nhé!\n\n📱 Đặt qua app: https://tastyexpress-ca.github.io/tuyen-giao/gioi-thieu/\n🌐 Order online: https://www.creameryace.com\n📞 Hot line: 626-283-9994";
         function collectCustomers() {
           var map = {};
@@ -8278,12 +8278,9 @@
           Object.keys(kitchenOrdersByDay).forEach(function (day) {
             (kitchenOrdersByDay[day] || []).forEach(function (o) {
               if (o.grp === "ORDER TỪ BẾP") return;
+              var lbl = String(o.label || "");
+              if (/^Order app #/i.test(lbl) || /^Wix #/i.test(lbl)) return;
               add(o.name || o.label, o.phone, day);
-            });
-          });
-          Object.keys(webOrdersByDay).forEach(function (day) {
-            (webOrdersByDay[day] || []).forEach(function (o) {
-              add(o.customer_name, o.phone, day);
             });
           });
           return Object.keys(map).map(function (k) { return map[k]; }).sort(function (a, b) {
@@ -8818,7 +8815,7 @@
    quay lai app / moi 5 phut, trang tu kiem tra version.json tren
    server — neu server co ban moi hon ban dang chay thi tu load
    lai 1 lan. Dien thoai khong con giu ban cu. */
-window.__BUILD__ = "20261213-1948";
+window.__BUILD__ = "20261213-1955";
 (function () {
   var KEY = "build-reloaded-for";
   function check() {
