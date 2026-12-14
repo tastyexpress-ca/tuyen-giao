@@ -2270,7 +2270,7 @@
       <div class="wrap">
         <div class="day-list" id="customerList"></div>
         <footer>
-          <p class="fineprint">Danh sách gồm các khách đã order qua phone và Messenger trong 30 ngày gần nhất (không gồm đơn app online / Wix).</p>
+          <p class="fineprint">Danh sách gồm toàn bộ khách đã order qua phone và Messenger từ trước đến nay (không gồm đơn app online / Wix).</p>
         </footer>
       </div>
     </div>
@@ -8292,7 +8292,7 @@
           customerList.innerHTML = "";
           var list = collectCustomers();
           if (!list.length) {
-            customerList.appendChild(el("div", "day-card", "Chưa có khách nào order trong 30 ngày gần nhất."));
+            customerList.appendChild(el("div", "day-card", "Chưa có khách nào order."));
             return;
           }
           list.forEach(function (c) {
@@ -8815,7 +8815,7 @@
    quay lai app / moi 5 phut, trang tu kiem tra version.json tren
    server — neu server co ban moi hon ban dang chay thi tu load
    lai 1 lan. Dien thoai khong con giu ban cu. */
-window.__BUILD__ = "20261213-1955";
+window.__BUILD__ = "20261213-2003";
 (function () {
   var KEY = "build-reloaded-for";
   function check() {
