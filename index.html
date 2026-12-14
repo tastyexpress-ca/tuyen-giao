@@ -1724,6 +1724,9 @@
       }
       .cust-msg:active { background: var(--line); }
       .cust-msg[disabled] { opacity: 0.45; cursor: default; }
+      /* Khách order qua Messenger: nút xanh dương Messenger */
+      .cust-msg.messenger { background: #0084ff; border-color: #0084ff; color: #ffffff; }
+      .cust-msg.messenger:active { background: #006fd6; }
       /* "🖨 In tất cả" in the kitchen day header: builds ONE PDF for
          the open day — one page per order, every page the fixed
          label size 62mm × 101.6mm (2.44in × 4in) — and shares /
@@ -3108,6 +3111,11 @@
         var kitchenOrdersByDay = {};
         var webOrdersByDay = {};
         var stateMap = {};
+        /* Messenger map (Chris 2026-12-13): customer_channels rows —
+           key 'p:<10 số cuối SĐT>' hoặc 'n:<tên thường>' -> Facebook
+           user id. Khách có trong map này hiện nút nhắn tin màu xanh
+           dương mở thẳng thread Messenger của khách. */
+        var messengerMap = {};
         /* Settlement number overrides (Chris 2026-12-03: "anh có thể
            tự sửa số không em — rồi total thì tự thay đổi"): rows of
            the settle_edits table, keyed day|order id|field -> number.
@@ -3180,6 +3188,13 @@
               return rows;
             }, function () {
               return null;
+            }),
+            /* customer_channels failure must never break the app:
+               a failed read just means no blue Messenger buttons. */
+            dataGet("/rest/v1/customer_channels?select=key,messenger_id").then(function (rows) {
+              return rows;
+            }, function () {
+              return null;
             })
           ]).then(function (res) {
             routeDays = res[0] || [];
@@ -3219,6 +3234,12 @@
               var v = Number(r.value);
               if (isFinite(v)) settleEditMap[settleOvKey(r.day, r.order_id, r.field)] = v;
             });
+            messengerMap = {};
+            if (Array.isArray(res[7])) {
+              res[7].forEach(function (r) {
+                if (r && r.key && r.messenger_id) messengerMap[r.key] = String(r.messenger_id);
+              });
+            }
             /* A toggle the user just set on this device wins over a
                refetch that raced its write — never reset it back. */
             for (var pk in pendingStates) {
@@ -8306,16 +8327,40 @@
             parts.push(c.count + " đơn");
             info.appendChild(el("div", "cust-meta", parts.join(" · ")));
             card.appendChild(info);
-            var btn = el("button", "cust-msg", "✉️ Nhắn tin");
-            btn.type = "button";
-            if (c.phone) {
+            var digits = String(c.phone || "").replace(/[^0-9]/g, "");
+            var mid = "";
+            if (digits) mid = messengerMap["p:" + digits.slice(-10)] || "";
+            if (!mid && c.name) mid = messengerMap["n:" + c.name.trim().toLowerCase()] || "";
+            var btn;
+            if (mid) {
+              /* Khách Messenger: nút XANH DƯƠNG, bấm là mở thẳng
+                 thread Messenger của khách. Messenger không cho app
+                 ngoài điền sẵn nội dung nên nội dung menu được chép
+                 sẵn vào clipboard — mở thread xong chỉ cần dán gửi. */
+              btn = el("button", "cust-msg messenger", "💬 Messenger");
+              btn.type = "button";
               btn.addEventListener("click", function () {
-                var num = c.phone.replace(/[^0-9]/g, "");
-                window.location.href = "sms:" + num + "?&body=" + encodeURIComponent(NEW_WEEK_MENU_MSG);
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                  navigator.clipboard.writeText(NEW_WEEK_MENU_MSG).then(function () {
+                    showToast("✓ Đã chép nội dung — dán vào Messenger để gửi");
+                  }, function () {});
+                }
+                var t0 = Date.now();
+                window.location.href = "fb-messenger://user-thread/" + mid;
+                window.setTimeout(function () {
+                  if (Date.now() - t0 < 2000) window.location.href = "https://www.facebook.com/messages/t/" + mid;
+                }, 1200);
+              });
+            } else if (c.phone) {
+              btn = el("button", "cust-msg", "✉️ Nhắn tin");
+              btn.type = "button";
+              btn.addEventListener("click", function () {
+                window.location.href = "sms:" + digits + "?&body=" + encodeURIComponent(NEW_WEEK_MENU_MSG);
               });
             } else {
+              btn = el("button", "cust-msg", "Chưa có SĐT");
+              btn.type = "button";
               btn.disabled = true;
-              btn.textContent = "Chưa có SĐT";
             }
             card.appendChild(btn);
             customerList.appendChild(card);
@@ -8818,7 +8863,7 @@
    quay lai app / moi 5 phut, trang tu kiem tra version.json tren
    server — neu server co ban moi hon ban dang chay thi tu load
    lai 1 lan. Dien thoai khong con giu ban cu. */
-window.__BUILD__ = "20261213-2014";
+window.__BUILD__ = "20261213-2025";
 (function () {
   var KEY = "build-reloaded-for";
   function check() {
