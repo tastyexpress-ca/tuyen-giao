@@ -71,6 +71,10 @@
   .hrow .hinfo{flex:1;min-width:0}
   .hrow .hname{font-weight:700}
   .hrow .hmeta{color:var(--muted);font-size:13px;margin-top:1px}
+  .thumb{width:56px;height:56px;border-radius:12px;object-fit:cover;border:1px solid var(--line);flex:none}
+  .grow{display:flex;align-items:center;gap:10px;padding:9px 4px;border-bottom:1px solid var(--line)}
+  .grow .gname{flex:1;font-weight:600}
+  .grow button{border:none;background:#fdecea;color:var(--bad);border-radius:10px;padding:7px 11px;font-size:14px;cursor:pointer}
   .panel{max-width:420px;margin:8vh auto 0;background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px 18px;box-shadow:0 4px 18px rgba(60,40,20,.08)}
   .panel h2{margin:0 0 4px;font-size:20px}
   .panel .co{color:var(--muted);font-size:12px;letter-spacing:.12em;text-transform:uppercase}
@@ -105,6 +109,7 @@
   <button class="langbtn" data-lang="en" type="button"><span class="fl">🇺🇸</span> English</button>
   <button class="langbtn" data-lang="es" type="button"><span class="fl">🇪🇸</span> Español</button>
   <button class="langbtn" data-lang="vi" type="button"><span class="fl">🇻🇳</span> Tiếng Việt</button>
+  <button class="langbtn" id="shareBtnLang" type="button" style="margin-top:18px;background:#fdf3e3">📤 Share app · Compartir · Chia sẻ app</button>
 </div>
 
 <div id="loginView" hidden>
@@ -160,6 +165,7 @@
         <h1 id="appTitle">📦 Kho nguyên liệu &amp; vật tư</h1>
       </div>
       <div>
+        <button class="hbtn" id="shareBtn" type="button">📤</button>
         <button class="hbtn" id="histBtn" type="button">📋</button>
         <button class="hbtn" id="langBtn" type="button">🌐</button>
         <button class="hbtn" id="logoutBtn" type="button">Đăng xuất</button>
@@ -170,9 +176,7 @@
     <div class="sub" id="sumLine">Đang tải…</div>
     <div class="tools">
       <input type="search" id="q" placeholder="🔎 Tìm món…" />
-      <button class="chip on" data-cat="" type="button" id="chipAll">Tất cả</button>
-      <button class="chip" data-cat="Nguyên liệu" type="button" id="chipIng">Nguyên liệu</button>
-      <button class="chip" data-cat="Vật tư" type="button" id="chipSup">Vật tư</button>
+      <span id="chips" style="display:contents"></span>
     </div>
     <div id="list"></div>
     <div class="foot" id="footHint">Bấm số lượng để nhập số mới · ⚠️ = sắp hết (dưới mức tối thiểu đã đặt)</div>
@@ -186,10 +190,15 @@
     <label id="lbName">Tên món</label>
     <input id="dName" type="text" />
     <label id="lbCat">Nhóm</label>
-    <select id="dCat">
-      <option value="Nguyên liệu">Nguyên liệu</option>
-      <option value="Vật tư">Vật tư</option>
-    </select>
+    <select id="dCat"></select>
+    <label id="lbPhoto">Hình món</label>
+    <div id="photoBox">
+      <img id="dPhotoPreview" alt="" style="display:none;width:100%;max-height:190px;object-fit:cover;border-radius:12px;border:1px solid var(--line)" />
+      <div class="rowbtns">
+        <label class="bigbtn ghost" style="text-align:center;cursor:pointer" id="pickPhotoLbl">📷 Chọn hình<input id="dPhoto" type="file" accept="image/*" hidden /></label>
+        <button class="bigbtn danger" id="dPhotoRemove" type="button" hidden>Xoá hình</button>
+      </div>
+    </div>
     <label id="lbUnit">Đơn vị (bao, lb, thùng…)</label>
     <input id="dUnit" type="text" />
     <label id="lbQty">Số lượng hiện có</label>
@@ -202,6 +211,20 @@
     </div>
     <button class="bigbtn danger" id="dDelete" type="button" hidden>🗑 Xoá món này</button>
     <div class="err" id="dErr"></div>
+  </div>
+</dialog>
+
+<dialog id="grpDlg">
+  <div class="panel">
+    <h2 id="grpTitle">Quản lý nhóm</h2>
+    <label id="lbGrpName">Tên nhóm mới</label>
+    <div class="rowbtns">
+      <input id="gName" type="text" style="flex:1;padding:12px;border:1px solid var(--line);border-radius:12px;font-size:16px" />
+      <button class="bigbtn" id="gAdd" type="button" style="width:auto;margin-top:0;padding:12px 18px">Thêm</button>
+    </div>
+    <div id="grpList" style="margin-top:14px"></div>
+    <div class="err" id="gErr"></div>
+    <button class="bigbtn ghost" id="gClose" type="button">Đóng</button>
   </div>
 </dialog>
 
@@ -220,13 +243,15 @@
   try { lang = localStorage.getItem(LANGKEY) || "vi"; } catch (e) {}
   if (["en", "es", "vi"].indexOf(lang) < 0) lang = "vi";
   var items = [];
+  var cats = [];
   var curCat = "";
   var editId = null;
+  var dlgPhotoFile = null, dlgPhotoRemove = false;
 
   var T = {
-    vi: { loginTitle: "📦 Đăng nhập app Kho", password: "Mật khẩu", login: "Đăng nhập", loginErr: "Đăng nhập chưa được — kiểm tra lại email/mật khẩu nhé.", connErr: "Không kết nối được — thử lại nhé.", logout: "Đăng xuất", appTitle: "📦 Kho nguyên liệu & vật tư", loading: "Đang tải…", search: "🔎 Tìm món…", all: "Tất cả", ing: "Nguyên liệu", sup: "Vật tư", foot: "Bấm số lượng để nhập số mới · ⚠️ = sắp hết (dưới mức tối thiểu đã đặt)", sum: "{n} món trong kho", sumLow: " · ⚠️ {n} món sắp hết", out: "HẾT HÀNG", low: "⚠️ SẮP HẾT", unit: "đơn vị: ", min: "tối thiểu ", empty: "Chưa có món nào. Bấm “＋ Thêm món” để bắt đầu nhé.", add: "＋ Thêm món", justNow: "vừa cập nhật", minAgo: "cập nhật {n} phút trước", hrAgo: "cập nhật {n} giờ trước", dayAgo: "cập nhật {n} ngày trước", qtyPrompt: "Số lượng mới cho “{name}” ({unit}):", unitWord: "đơn vị", saveFail: "Lưu chưa được — kiểm tra mạng rồi thử lại nhé", saved: "Đã lưu ✅", deleted: "Đã xoá", loadFail: "Không tải được dữ liệu — kéo lại trang thử nhé.", addTitle: "Thêm món", editTitle: "Sửa món", fName: "Tên món", fCat: "Nhóm", fUnit: "Đơn vị (bao, lb, thùng…)", fQty: "Số lượng hiện có", fMin: "Mức tối thiểu — dưới mức này app báo sắp hết (để 0 = không báo)", cancel: "Huỷ", save: "Lưu", del: "🗑 Xoá món này", nameReq: "Chưa nhập tên món.", saveErr: "Lưu chưa được — thử lại nhé.", delErr: "Xoá chưa được — thử lại nhé.", confirmDel: "Xoá món này khỏi kho?", regTitle: "📦 Đăng ký tài khoản", fYourName: "Tên của bạn", confirmPass: "Nhập lại mật khẩu", register: "Đăng ký", toReg: "Chưa có tài khoản? Đăng ký", toLogin: "Đã có tài khoản? Đăng nhập", passMismatch: "Mật khẩu nhập lại chưa khớp.", passShort: "Mật khẩu phải có ít nhất 6 ký tự.", nameShort: "Chưa nhập tên của bạn.", regErr: "Đăng ký chưa được — email này có thể đã có tài khoản, thử đăng nhập nhé.", regOk: "Đăng ký xong ✅ Giờ đăng nhập để vào app nhé.", histTitle: "📋 Lịch sử nhập / xuất kho", backToStock: "← Kho", histLoading: "Đang tải…", histEmpty: "Chưa có lần nhập/xuất nào.", histFail: "Không tải được lịch sử.", tookOut: "lấy ra", stockedIn: "nhập vào", remain: "còn" },
-    en: { loginTitle: "📦 Sign in to Inventory", password: "Password", login: "Sign in", loginErr: "Sign-in failed — please check your email/password.", connErr: "Can't connect — please try again.", logout: "Log out", appTitle: "📦 Inventory — Ingredients & Supplies", loading: "Loading…", search: "🔎 Search items…", all: "All", ing: "Ingredients", sup: "Supplies", foot: "Tap the quantity to type a new number · ⚠️ = running low (below the minimum you set)", sum: "{n} items in inventory", sumLow: " · ⚠️ {n} running low", out: "OUT OF STOCK", low: "⚠️ LOW", unit: "unit: ", min: "min ", empty: "No items yet. Tap “＋ Add item” to start.", add: "＋ Add item", justNow: "just updated", minAgo: "updated {n} min ago", hrAgo: "updated {n} hr ago", dayAgo: "updated {n} days ago", qtyPrompt: "New quantity for “{name}” ({unit}):", unitWord: "unit", saveFail: "Couldn't save — check your connection and try again", saved: "Saved ✅", deleted: "Deleted", loadFail: "Couldn't load data — try reloading the page.", addTitle: "Add item", editTitle: "Edit item", fName: "Item name", fCat: "Category", fUnit: "Unit (bag, lb, case…)", fQty: "Quantity on hand", fMin: "Minimum level — the app warns when stock falls below this (0 = no warning)", cancel: "Cancel", save: "Save", del: "🗑 Delete this item", nameReq: "Please enter an item name.", saveErr: "Couldn't save — please try again.", delErr: "Couldn't delete — please try again.", confirmDel: "Delete this item from inventory?", regTitle: "📦 Create an account", fYourName: "Your name", confirmPass: "Confirm password", register: "Sign up", toReg: "No account yet? Sign up", toLogin: "Already have an account? Sign in", passMismatch: "The passwords don't match.", passShort: "Password must be at least 6 characters.", nameShort: "Please enter your name.", regErr: "Couldn't sign up — this email may already have an account, try signing in.", regOk: "Account created ✅ Now sign in to open the app.", histTitle: "📋 Stock in / out history", backToStock: "← Stock", histLoading: "Loading…", histEmpty: "No stock movements yet.", histFail: "Couldn't load history.", tookOut: "took out", stockedIn: "stocked in", remain: "left" },
-    es: { loginTitle: "📦 Iniciar sesión en Inventario", password: "Contraseña", login: "Iniciar sesión", loginErr: "No se pudo iniciar sesión — revisa tu correo/contraseña.", connErr: "Sin conexión — inténtalo de nuevo.", logout: "Salir", appTitle: "📦 Inventario — Ingredientes y Suministros", loading: "Cargando…", search: "🔎 Buscar artículos…", all: "Todos", ing: "Ingredientes", sup: "Suministros", foot: "Toca la cantidad para escribir un número nuevo · ⚠️ = por agotarse (debajo del mínimo)", sum: "{n} artículos en inventario", sumLow: " · ⚠️ {n} por agotarse", out: "AGOTADO", low: "⚠️ POR AGOTARSE", unit: "unidad: ", min: "mínimo ", empty: "Aún no hay artículos. Toca “＋ Agregar” para empezar.", add: "＋ Agregar", justNow: "actualizado ahora", minAgo: "actualizado hace {n} min", hrAgo: "actualizado hace {n} h", dayAgo: "actualizado hace {n} días", qtyPrompt: "Nueva cantidad para “{name}” ({unit}):", unitWord: "unidad", saveFail: "No se pudo guardar — revisa tu conexión e inténtalo de nuevo", saved: "Guardado ✅", deleted: "Eliminado", loadFail: "No se pudieron cargar los datos — recarga la página.", addTitle: "Agregar artículo", editTitle: "Editar artículo", fName: "Nombre del artículo", fCat: "Categoría", fUnit: "Unidad (bolsa, lb, caja…)", fQty: "Cantidad actual", fMin: "Nivel mínimo — la app avisa cuando baja de este nivel (0 = sin aviso)", cancel: "Cancelar", save: "Guardar", del: "🗑 Eliminar artículo", nameReq: "Escribe el nombre del artículo.", saveErr: "No se pudo guardar — inténtalo de nuevo.", delErr: "No se pudo eliminar — inténtalo de nuevo.", confirmDel: "¿Eliminar este artículo del inventario?", regTitle: "📦 Crear una cuenta", fYourName: "Tu nombre", confirmPass: "Confirmar contraseña", register: "Registrarse", toReg: "¿No tienes cuenta? Regístrate", toLogin: "¿Ya tienes cuenta? Inicia sesión", passMismatch: "Las contraseñas no coinciden.", passShort: "La contraseña debe tener al menos 6 caracteres.", nameShort: "Escribe tu nombre.", regErr: "No se pudo registrar — este correo puede ya tener una cuenta, intenta iniciar sesión.", regOk: "Cuenta creada ✅ Ahora inicia sesión para abrir la app.", histTitle: "📋 Historial de entradas / salidas", backToStock: "← Inventario", histLoading: "Cargando…", histEmpty: "Aún no hay movimientos.", histFail: "No se pudo cargar el historial.", tookOut: "sacó", stockedIn: "ingresó", remain: "quedan" }
+    vi: { loginTitle: "📦 Đăng nhập app Kho", password: "Mật khẩu", login: "Đăng nhập", loginErr: "Đăng nhập chưa được — kiểm tra lại email/mật khẩu nhé.", connErr: "Không kết nối được — thử lại nhé.", logout: "Đăng xuất", appTitle: "📦 Kho nguyên liệu & vật tư", loading: "Đang tải…", search: "🔎 Tìm món…", all: "Tất cả", ing: "Nguyên liệu", sup: "Vật tư", foot: "Bấm số lượng để nhập số mới · ⚠️ = sắp hết (dưới mức tối thiểu đã đặt)", sum: "{n} món trong kho", sumLow: " · ⚠️ {n} món sắp hết", out: "HẾT HÀNG", low: "⚠️ SẮP HẾT", unit: "đơn vị: ", min: "tối thiểu ", empty: "Chưa có món nào. Bấm “＋ Thêm món” để bắt đầu nhé.", add: "＋ Thêm món", justNow: "vừa cập nhật", minAgo: "cập nhật {n} phút trước", hrAgo: "cập nhật {n} giờ trước", dayAgo: "cập nhật {n} ngày trước", qtyPrompt: "Số lượng mới cho “{name}” ({unit}):", unitWord: "đơn vị", saveFail: "Lưu chưa được — kiểm tra mạng rồi thử lại nhé", saved: "Đã lưu ✅", deleted: "Đã xoá", loadFail: "Không tải được dữ liệu — kéo lại trang thử nhé.", addTitle: "Thêm món", editTitle: "Sửa món", fName: "Tên món", fCat: "Nhóm", fUnit: "Đơn vị (bao, lb, thùng…)", fQty: "Số lượng hiện có", fMin: "Mức tối thiểu — dưới mức này app báo sắp hết (để 0 = không báo)", cancel: "Huỷ", save: "Lưu", del: "🗑 Xoá món này", nameReq: "Chưa nhập tên món.", saveErr: "Lưu chưa được — thử lại nhé.", delErr: "Xoá chưa được — thử lại nhé.", confirmDel: "Xoá món này khỏi kho?", regTitle: "📦 Đăng ký tài khoản", fYourName: "Tên của bạn", confirmPass: "Nhập lại mật khẩu", register: "Đăng ký", toReg: "Chưa có tài khoản? Đăng ký", toLogin: "Đã có tài khoản? Đăng nhập", passMismatch: "Mật khẩu nhập lại chưa khớp.", passShort: "Mật khẩu phải có ít nhất 6 ký tự.", nameShort: "Chưa nhập tên của bạn.", regErr: "Đăng ký chưa được — email này có thể đã có tài khoản, thử đăng nhập nhé.", regOk: "Đăng ký xong ✅ Giờ đăng nhập để vào app nhé.", histTitle: "📋 Lịch sử nhập / xuất kho", backToStock: "← Kho", histLoading: "Đang tải…", histEmpty: "Chưa có lần nhập/xuất nào.", histFail: "Không tải được lịch sử.", tookOut: "lấy ra", stockedIn: "nhập vào", remain: "còn", photo: "Hình món", pickPhoto: "📷 Chọn hình", removePhoto: "Xoá hình", addGroup: "＋ Nhóm", grpTitle: "Quản lý nhóm", grpName: "Tên nhóm mới", grpAdd: "Thêm", grpExists: "Nhóm này đã có rồi.", grpInUse: "Nhóm đang có món nên chưa xoá được.", grpDelConfirm: "Xoá nhóm này?", close: "Đóng", uploading: "Đang tải hình lên…", photoFail: "Tải hình chưa được — thử lại nhé", shareCopied: "Đã copy link app ✅", shareText: "App Kho — CRANE ENTERPRISE INC" },
+    en: { loginTitle: "📦 Sign in to Inventory", password: "Password", login: "Sign in", loginErr: "Sign-in failed — please check your email/password.", connErr: "Can't connect — please try again.", logout: "Log out", appTitle: "📦 Inventory — Ingredients & Supplies", loading: "Loading…", search: "🔎 Search items…", all: "All", ing: "Ingredients", sup: "Supplies", foot: "Tap the quantity to type a new number · ⚠️ = running low (below the minimum you set)", sum: "{n} items in inventory", sumLow: " · ⚠️ {n} running low", out: "OUT OF STOCK", low: "⚠️ LOW", unit: "unit: ", min: "min ", empty: "No items yet. Tap “＋ Add item” to start.", add: "＋ Add item", justNow: "just updated", minAgo: "updated {n} min ago", hrAgo: "updated {n} hr ago", dayAgo: "updated {n} days ago", qtyPrompt: "New quantity for “{name}” ({unit}):", unitWord: "unit", saveFail: "Couldn't save — check your connection and try again", saved: "Saved ✅", deleted: "Deleted", loadFail: "Couldn't load data — try reloading the page.", addTitle: "Add item", editTitle: "Edit item", fName: "Item name", fCat: "Category", fUnit: "Unit (bag, lb, case…)", fQty: "Quantity on hand", fMin: "Minimum level — the app warns when stock falls below this (0 = no warning)", cancel: "Cancel", save: "Save", del: "🗑 Delete this item", nameReq: "Please enter an item name.", saveErr: "Couldn't save — please try again.", delErr: "Couldn't delete — please try again.", confirmDel: "Delete this item from inventory?", regTitle: "📦 Create an account", fYourName: "Your name", confirmPass: "Confirm password", register: "Sign up", toReg: "No account yet? Sign up", toLogin: "Already have an account? Sign in", passMismatch: "The passwords don't match.", passShort: "Password must be at least 6 characters.", nameShort: "Please enter your name.", regErr: "Couldn't sign up — this email may already have an account, try signing in.", regOk: "Account created ✅ Now sign in to open the app.", histTitle: "📋 Stock in / out history", backToStock: "← Stock", histLoading: "Loading…", histEmpty: "No stock movements yet.", histFail: "Couldn't load history.", tookOut: "took out", stockedIn: "stocked in", remain: "left", photo: "Item photo", pickPhoto: "📷 Choose photo", removePhoto: "Remove photo", addGroup: "＋ Group", grpTitle: "Manage groups", grpName: "New group name", grpAdd: "Add", grpExists: "That group already exists.", grpInUse: "This group still has items — can't delete it yet.", grpDelConfirm: "Delete this group?", close: "Close", uploading: "Uploading photo…", photoFail: "Photo upload failed — please try again", shareCopied: "App link copied ✅", shareText: "Inventory App — CRANE ENTERPRISE INC" },
+    es: { loginTitle: "📦 Iniciar sesión en Inventario", password: "Contraseña", login: "Iniciar sesión", loginErr: "No se pudo iniciar sesión — revisa tu correo/contraseña.", connErr: "Sin conexión — inténtalo de nuevo.", logout: "Salir", appTitle: "📦 Inventario — Ingredientes y Suministros", loading: "Cargando…", search: "🔎 Buscar artículos…", all: "Todos", ing: "Ingredientes", sup: "Suministros", foot: "Toca la cantidad para escribir un número nuevo · ⚠️ = por agotarse (debajo del mínimo)", sum: "{n} artículos en inventario", sumLow: " · ⚠️ {n} por agotarse", out: "AGOTADO", low: "⚠️ POR AGOTARSE", unit: "unidad: ", min: "mínimo ", empty: "Aún no hay artículos. Toca “＋ Agregar” para empezar.", add: "＋ Agregar", justNow: "actualizado ahora", minAgo: "actualizado hace {n} min", hrAgo: "actualizado hace {n} h", dayAgo: "actualizado hace {n} días", qtyPrompt: "Nueva cantidad para “{name}” ({unit}):", unitWord: "unidad", saveFail: "No se pudo guardar — revisa tu conexión e inténtalo de nuevo", saved: "Guardado ✅", deleted: "Eliminado", loadFail: "No se pudieron cargar los datos — recarga la página.", addTitle: "Agregar artículo", editTitle: "Editar artículo", fName: "Nombre del artículo", fCat: "Categoría", fUnit: "Unidad (bolsa, lb, caja…)", fQty: "Cantidad actual", fMin: "Nivel mínimo — la app avisa cuando baja de este nivel (0 = sin aviso)", cancel: "Cancelar", save: "Guardar", del: "🗑 Eliminar artículo", nameReq: "Escribe el nombre del artículo.", saveErr: "No se pudo guardar — inténtalo de nuevo.", delErr: "No se pudo eliminar — inténtalo de nuevo.", confirmDel: "¿Eliminar este artículo del inventario?", regTitle: "📦 Crear una cuenta", fYourName: "Tu nombre", confirmPass: "Confirmar contraseña", register: "Registrarse", toReg: "¿No tienes cuenta? Regístrate", toLogin: "¿Ya tienes cuenta? Inicia sesión", passMismatch: "Las contraseñas no coinciden.", passShort: "La contraseña debe tener al menos 6 caracteres.", nameShort: "Escribe tu nombre.", regErr: "No se pudo registrar — este correo puede ya tener una cuenta, intenta iniciar sesión.", regOk: "Cuenta creada ✅ Ahora inicia sesión para abrir la app.", histTitle: "📋 Historial de entradas / salidas", backToStock: "← Inventario", histLoading: "Cargando…", histEmpty: "Aún no hay movimientos.", histFail: "No se pudo cargar el historial.", tookOut: "sacó", stockedIn: "ingresó", remain: "quedan", photo: "Foto del artículo", pickPhoto: "📷 Elegir foto", removePhoto: "Quitar foto", addGroup: "＋ Grupo", grpTitle: "Administrar grupos", grpName: "Nombre del grupo nuevo", grpAdd: "Agregar", grpExists: "Ese grupo ya existe.", grpInUse: "Este grupo aún tiene artículos — no se puede eliminar.", grpDelConfirm: "¿Eliminar este grupo?", close: "Cerrar", uploading: "Subiendo foto…", photoFail: "La foto no se subió — inténtalo de nuevo", shareCopied: "Enlace copiado ✅", shareText: "App de Inventario — CRANE ENTERPRISE INC" }
   };
   function t(k, vars) {
     var s = (T[lang] && T[lang][k]) || T.vi[k] || k;
@@ -248,13 +273,19 @@
     $("appTitle").textContent = t("appTitle");
     $("logoutBtn").textContent = t("logout");
     $("q").placeholder = t("search");
-    $("chipAll").textContent = t("all");
-    $("chipIng").textContent = t("ing");
-    $("chipSup").textContent = t("sup");
     $("footHint").textContent = t("foot");
     $("addBtn").textContent = t("add");
     $("lbName").textContent = t("fName");
     $("lbCat").textContent = t("fCat");
+    $("lbPhoto").textContent = t("photo");
+    $("pickPhotoLbl").firstChild.textContent = t("pickPhoto");
+    $("dPhotoRemove").textContent = t("removePhoto");
+    $("grpTitle").textContent = t("grpTitle");
+    $("lbGrpName").textContent = t("grpName");
+    $("gAdd").textContent = t("grpAdd");
+    $("gClose").textContent = t("close");
+    renderChips();
+    renderCatOptions(null);
     $("lbUnit").textContent = t("fUnit");
     $("lbQty").textContent = t("fQty");
     $("lbMin").textContent = t("fMin");
@@ -378,7 +409,93 @@
   }
   function isLow(it) { return Number(it.min_qty) > 0 && Number(it.qty) <= Number(it.min_qty); }
   function isOut(it) { return Number(it.qty) <= 0; }
-  function catLabel(c) { return c === "Vật tư" ? t("sup") : t("ing"); }
+  function catLabel(c) {
+    if (c === "Nguyên liệu") return t("ing");
+    if (c === "Vật tư") return t("sup");
+    return c || "";
+  }
+  function renderChips() {
+    var html = '<button class="chip' + (curCat === "" ? " on" : "") + '" data-cat="" type="button">' + esc(t("all")) + "</button>";
+    cats.forEach(function (c) {
+      html += '<button class="chip' + (curCat === c ? " on" : "") + '" data-cat="' + esc(c) + '" type="button">' + esc(catLabel(c)) + "</button>";
+    });
+    html += '<button class="chip" id="addGrpChip" type="button">' + esc(t("addGroup")) + "</button>";
+    $("chips").innerHTML = html;
+    $("addGrpChip").addEventListener("click", openGrpDlg);
+  }
+  function renderCatOptions(selected) {
+    var sel = $("dCat");
+    var cur = selected != null ? selected : sel.value;
+    sel.innerHTML = cats.map(function (c) { return '<option value="' + esc(c) + '">' + esc(catLabel(c)) + "</option>"; }).join("");
+    if (cur && cats.indexOf(cur) >= 0) sel.value = cur;
+  }
+  function loadCats() {
+    return api("/rest/v1/inventory_categories?select=name&order=id.asc")
+      .then(function (rows) {
+        cats = (rows || []).map(function (r) { return r.name; });
+        if (!cats.length) cats = ["Nguyên liệu", "Vật tư"];
+        renderChips();
+      })
+      .catch(function () { if (!cats.length) { cats = ["Nguyên liệu", "Vật tư"]; renderChips(); } });
+  }
+  function renderGrpList() {
+    $("grpList").innerHTML = cats.map(function (c) {
+      return '<div class="grow"><div class="gname">' + esc(catLabel(c)) + '</div><button data-delgrp="' + esc(c) + '" type="button">🗑</button></div>';
+    }).join("");
+  }
+  function openGrpDlg() {
+    $("gName").value = "";
+    $("gErr").textContent = "";
+    renderGrpList();
+    $("grpDlg").showModal();
+  }
+  function addGroup() {
+    var name = $("gName").value.trim();
+    if (!name) return;
+    if (cats.indexOf(name) >= 0) { $("gErr").textContent = t("grpExists"); return; }
+    api("/rest/v1/inventory_categories", { method: "POST", headers: { "Prefer": "return=minimal" }, body: JSON.stringify({ name: name }) })
+      .then(function () { $("gName").value = ""; return loadCats(); })
+      .then(function () { renderGrpList(); renderCatOptions(null); toast(t("saved")); })
+      .catch(function () { $("gErr").textContent = t("grpExists"); });
+  }
+  function delGroup(name) {
+    if (items.some(function (x) { return x.category === name; })) { $("gErr").textContent = t("grpInUse"); return; }
+    if (!confirm(t("grpDelConfirm"))) return;
+    api("/rest/v1/inventory_categories?name=eq." + encodeURIComponent(name), { method: "DELETE" })
+      .then(function () { if (curCat === name) curCat = ""; return loadCats(); })
+      .then(function () { renderGrpList(); renderCatOptions(null); render(); })
+      .catch(function () { $("gErr").textContent = t("saveErr"); });
+  }
+  function photoUrl(path) { return path ? BASE + "/storage/v1/object/public/inventory-photos/" + path : ""; }
+  function resizeImage(file) {
+    return new Promise(function (resolve, reject) {
+      var img = new Image();
+      var url = URL.createObjectURL(file);
+      img.onload = function () {
+        var max = 1000, w = img.width, h = img.height;
+        var scale = Math.min(1, max / Math.max(w, h));
+        var cw = Math.round(w * scale), ch = Math.round(h * scale);
+        var cv = document.createElement("canvas");
+        cv.width = cw; cv.height = ch;
+        cv.getContext("2d").drawImage(img, 0, 0, cw, ch);
+        URL.revokeObjectURL(url);
+        cv.toBlob(function (b) { b ? resolve(b) : reject(new Error("blob")); }, "image/jpeg", 0.82);
+      };
+      img.onerror = reject;
+      img.src = url;
+    });
+  }
+  function uploadPhoto(itemId, blob) {
+    var path = "item-" + itemId + "-" + Date.now() + ".jpg";
+    return fetch(BASE + "/storage/v1/object/inventory-photos/" + path, {
+      method: "POST",
+      headers: { "apikey": ANON, "Authorization": "Bearer " + (session ? session.access_token : ANON), "Content-Type": "image/jpeg", "x-upsert": "true" },
+      body: blob
+    }).then(function (r) {
+      if (!r.ok) throw new Error("upload");
+      return api("/rest/v1/inventory_items?id=eq." + itemId, { method: "PATCH", headers: { "Prefer": "return=minimal" }, body: JSON.stringify({ image_path: path }) }).then(function () { return path; });
+    });
+  }
   function ago(ts) {
     if (!ts) return "";
     var s = Math.max(0, (Date.now() - new Date(ts).getTime()) / 1000);
@@ -400,6 +517,7 @@
     $("list").innerHTML = list.map(function (it) {
       var badge = isOut(it) ? '<span class="badge out">' + esc(t("out")) + "</span>" : (isLow(it) ? '<span class="badge low">' + esc(t("low")) + "</span>" : "");
       return '<div class="card' + (isLow(it) || isOut(it) ? " low" : "") + '">' +
+        (it.image_path ? '<img class="thumb" src="' + esc(photoUrl(it.image_path)) + '" alt="" />' : "") +
         '<div class="info"><div class="name">' + esc(it.name) + badge + "</div>" +
         '<div class="meta">' + esc(catLabel(it.category)) + (it.unit ? " · " + esc(t("unit")) + esc(it.unit) : "") + (Number(it.min_qty) > 0 ? " · " + esc(t("min")) + fmtQty(it.min_qty) : "") + " · " + esc(ago(it.updated_at)) + "</div></div>" +
         '<div class="stepper"><button data-act="minus" data-id="' + it.id + '" type="button">−</button>' +
@@ -411,6 +529,7 @@
   }
   function load() {
     $("sumLine").textContent = t("loading");
+    loadCats();
     return api("/rest/v1/inventory_items?select=*&order=category.asc,name.asc")
       .then(function (rows) { items = rows || []; render(); })
       .catch(function (e) {
@@ -433,12 +552,17 @@
     editId = it ? it.id : null;
     $("dlgTitle").textContent = it ? t("editTitle") : t("addTitle");
     $("dName").value = it ? it.name : "";
-    $("dCat").value = it ? it.category : "Nguyên liệu";
+    renderCatOptions(it ? it.category : (cats[0] || "Nguyên liệu"));
     $("dUnit").value = it ? it.unit : "";
     $("dQty").value = it ? it.qty : 0;
     $("dMin").value = it ? it.min_qty : 0;
     $("dDelete").hidden = !it;
     $("dErr").textContent = "";
+    dlgPhotoFile = null; dlgPhotoRemove = false;
+    $("dPhoto").value = "";
+    var pv = $("dPhotoPreview");
+    if (it && it.image_path) { pv.src = photoUrl(it.image_path); pv.style.display = "block"; $("dPhotoRemove").hidden = false; }
+    else { pv.removeAttribute("src"); pv.style.display = "none"; $("dPhotoRemove").hidden = true; }
     $("itemDlg").showModal();
   }
   function saveDlg() {
@@ -453,15 +577,27 @@
       updated_at: new Date().toISOString()
     };
     var oldItem = editId ? items.filter(function (x) { return x.id === editId; })[0] : null;
+    var isNew = !editId;
     var p = editId
-      ? api("/rest/v1/inventory_items?id=eq." + editId, { method: "PATCH", headers: { "Prefer": "return=minimal" }, body: JSON.stringify(body) })
+      ? api("/rest/v1/inventory_items?id=eq." + editId, { method: "PATCH", headers: { "Prefer": "return=representation" }, body: JSON.stringify(body) })
       : api("/rest/v1/inventory_items", { method: "POST", headers: { "Prefer": "return=representation" }, body: JSON.stringify(body) });
     p.then(function (rows) {
+        var saved = rows && rows[0] ? rows[0] : oldItem;
         $("itemDlg").close(); toast(t("saved"));
         if (oldItem) logChange(oldItem, body.qty - Number(oldItem.qty), body.qty);
-        else if (rows && rows[0] && body.qty) logChange(rows[0], body.qty, body.qty);
-        load();
+        else if (saved && body.qty) logChange(saved, body.qty, body.qty);
+        var photoWork = Promise.resolve();
+        if (saved && dlgPhotoRemove && !dlgPhotoFile) {
+          photoWork = api("/rest/v1/inventory_items?id=eq." + saved.id, { method: "PATCH", headers: { "Prefer": "return=minimal" }, body: JSON.stringify({ image_path: null }) });
+        } else if (saved && dlgPhotoFile) {
+          toast(t("uploading"));
+          photoWork = resizeImage(dlgPhotoFile).then(function (blob) { return uploadPhoto(saved.id, blob); })
+            .catch(function () { toast(t("photoFail")); });
+        }
+        dlgPhotoFile = null; dlgPhotoRemove = false;
+        return photoWork;
       })
+     .then(function () { load(); })
      .catch(function () { $("dErr").textContent = t("saveErr"); });
   }
   function fmtTime(ts) {
@@ -513,6 +649,18 @@
       afterLang();
     });
   });
+  function shareApp() {
+    var url = "https://tastyexpress-ca.github.io/tuyen-giao/kho/";
+    if (navigator.share) {
+      navigator.share({ title: "CRANE ENTERPRISE INC", text: t("shareText"), url: url }).catch(function () {});
+    } else if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(function () { toast(t("shareCopied")); }).catch(function () { prompt("Link app:", url); });
+    } else {
+      prompt("Link app:", url);
+    }
+  }
+  $("shareBtn").addEventListener("click", shareApp);
+  $("shareBtnLang").addEventListener("click", shareApp);
   $("langBtn").addEventListener("click", function () { show("lang"); });
   $("histBtn").addEventListener("click", openHist);
   $("histBackBtn").addEventListener("click", function () { show("app"); });
@@ -524,12 +672,35 @@
   $("fPass").addEventListener("keydown", function (e) { if (e.key === "Enter") doLogin(); });
   $("logoutBtn").addEventListener("click", doLogout);
   $("q").addEventListener("input", render);
-  Array.prototype.forEach.call(document.querySelectorAll(".chip"), function (c) {
-    c.addEventListener("click", function () {
-      curCat = c.getAttribute("data-cat") || "";
-      Array.prototype.forEach.call(document.querySelectorAll(".chip"), function (x) { x.classList.toggle("on", x === c); });
-      render();
-    });
+  $("chips").addEventListener("click", function (e) {
+    var c = e.target.closest("[data-cat]");
+    if (!c) return;
+    curCat = c.getAttribute("data-cat") || "";
+    renderChips();
+    render();
+  });
+  $("gAdd").addEventListener("click", addGroup);
+  $("gName").addEventListener("keydown", function (e) { if (e.key === "Enter") addGroup(); });
+  $("gClose").addEventListener("click", function () { $("grpDlg").close(); });
+  $("grpList").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-delgrp]");
+    if (b) delGroup(b.getAttribute("data-delgrp"));
+  });
+  $("dPhoto").addEventListener("change", function () {
+    var f = $("dPhoto").files && $("dPhoto").files[0];
+    if (!f) return;
+    dlgPhotoFile = f; dlgPhotoRemove = false;
+    var pv = $("dPhotoPreview");
+    pv.src = URL.createObjectURL(f);
+    pv.style.display = "block";
+    $("dPhotoRemove").hidden = false;
+  });
+  $("dPhotoRemove").addEventListener("click", function () {
+    dlgPhotoFile = null; dlgPhotoRemove = true;
+    $("dPhoto").value = "";
+    var pv = $("dPhotoPreview");
+    pv.removeAttribute("src"); pv.style.display = "none";
+    $("dPhotoRemove").hidden = true;
   });
   $("list").addEventListener("click", function (e) {
     var el = e.target.closest("[data-act]");
@@ -556,7 +727,7 @@
 </script>
 <script>
 /* Tu dong cap nhat ban moi (Chris 2026-10-26) */
-window.__BUILD__ = "20261217-1345";
+window.__BUILD__ = "20261217-1402";
 (function () {
   var KEY = "build-reloaded-for";
   function check() {
