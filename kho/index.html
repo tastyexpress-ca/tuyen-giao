@@ -16,12 +16,11 @@
   /* ===== Splash ===== */
   #splashView{position:fixed;inset:0;background:#fff;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;transition:opacity .6s ease}
   #splashView.hide{opacity:0;pointer-events:none}
-  #splashView .logo{width:min(62vw,300px);animation:splashIn 2.6s ease both;filter:drop-shadow(0 10px 26px rgba(60,40,10,.18))}
+  #splashView .logo{width:min(62vw,300px);animation:splashIn 2.9s ease-out both;filter:drop-shadow(0 10px 26px rgba(60,40,10,.18))}
   @keyframes splashIn{
-    0%{opacity:0;transform:scale(.9) translateY(14px)}
-    35%{opacity:1;transform:scale(1) translateY(0)}
-    70%{transform:scale(1.035)}
-    100%{opacity:1;transform:scale(1.05)}
+    0%{opacity:0;transform:scale(.45)}
+    25%{opacity:1}
+    100%{opacity:1;transform:scale(1.12)}
   }
   #splashView .co{margin-top:20px;font-size:13px;letter-spacing:.34em;color:#6b5636;text-transform:uppercase;animation:fadeUp 1.2s .5s ease both;text-align:center;padding:0 12px}
   #splashView .bar{margin-top:26px;width:min(56vw,240px);height:3px;background:#efe6d2;border-radius:99px;overflow:hidden}
@@ -432,7 +431,7 @@
 </script>
 <script>
 /* Tu dong cap nhat ban moi (Chris 2026-10-26) */
-window.__BUILD__ = "20261217-1336";
+window.__BUILD__ = "20261217-1340";
 (function () {
   var KEY = "build-reloaded-for";
   function check() {
