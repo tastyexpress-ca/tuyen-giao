@@ -845,6 +845,8 @@
       .kt-breakdown { margin-top: 5px; font-size: 16px; font-weight: 700; line-height: 1.45; }
       .kt-empty { margin-top: 8px; font-size: 16px; font-weight: 700; color: var(--muted); }
       .kt-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14.5px; }
+      .kt-subhead { margin-top: 16px; font-size: 15.5px; font-weight: 900; }
+      .kt-flip { margin-left: 8px; padding: 2px 9px; font-size: 12px; font-weight: 700; white-space: nowrap; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: inherit; cursor: pointer; vertical-align: middle; }
       .kt-table th {
         text-align: left;
         font-size: 11.5px;
@@ -5040,76 +5042,128 @@
              — the single "Trả tiệm" column cannot show money the
              shop owes back (Chris 2026-11-27). */
           var dualCol = kind !== "sang" || g.rows.some(function (r) { return r.payee === "shop"; });
-          var table = el("table", "kt-table");
-          var thead = el("thead");
-          var htr = el("tr");
-          function head(text, num) { htr.appendChild(el("th", num ? "num" : "", text)); }
-          head("Order", false);
-          head("Phần", true);
-          if (showTray) head("Tray", true);
-          if (showML) head("Món lẻ", true);
-          if (showFee) head("Phí giao", true);
-          if (dualCol) {
-            head("Trả", false);
-            head("Anh trả tiệm", true);
-            head("Tiệm nợ anh", true);
-          } else {
-            head("Trả tiệm", true);
-          }
-          thead.appendChild(htr);
-          table.appendChild(thead);
-          var tbody = el("tbody");
-          g.rows.forEach(function (r) {
-            var tr = el("tr");
-            tr.appendChild(el("td", "kt-name", r.label));
-            tr.appendChild(editCell(r, "portions", r.portions, r.portions > 0 ? String(r.portions) : "—"));
-            if (showTray) tr.appendChild(editCell(r, "trays", r.trays, r.trays > 0 ? String(r.trays) : "—"));
-            if (showML) tr.appendChild(editCell(r, "monle", r.monLe, r.monLe > 0 ? fmtMoney(r.monLe) : "—"));
-            if (showFee) {
-              var feeTxt = "—";
-              if (kind === "bep" || kind === "trua" || kind === "toi") {
-                if (r.fee > 0) feeTxt = fmtMoney(r.fee) + (r.payee === "shop" ? " (tiệm giữ)" : "");
-              } else if (r.feeDisp > 0) {
-                feeTxt = fmtMoney(r.feeDisp);
-              }
-              tr.appendChild(editCell(r, "fee", (kind === "bep" || kind === "trua" || kind === "toi") ? r.fee : r.feeDisp, feeTxt, "num kt-fee"));
-            }
-            if (dualCol) {
-              tr.appendChild(el("td", "", r.payee === "chris" ? "Anh" : "Tiệm"));
-              if (r.payee === "chris") {
-                tr.appendChild(editCell(r, "anhtra", r.anhTra, fmtMoney(r.anhTra)));
-                tr.appendChild(el("td", "num", "—"));
-              } else {
-                tr.appendChild(el("td", "num", "—"));
-                tr.appendChild(editCell(r, "tiemno", r.tiemNo, fmtMoney(r.tiemNo)));
-              }
+          /* One table for a subset of rows. mode: 'anh' = only the
+             "Anh trả tiệm" money column, 'tiem' = only "Tiệm nợ anh",
+             'dual' = legacy Trả + both columns (ship), 'single' =
+             legacy single "Trả tiệm" column. In 'anh'/'tiem'/'single'
+             modes each row carries a ⇄ button flipping who the
+             customer paid (the payee_thinh state — the same state the
+             kitchen card's TRẢ THINH button writes); the settlement
+             re-renders at once and the order moves to the other
+             table (Chris 2026-12-16: "tách bảng ra 2 phần trả tiệm
+             và trả anh" + "chỉnh sửa qua lại trả anh và trả tiệm"). */
+          function makeTable(rows, mode) {
+            var table = el("table", "kt-table");
+            var thead = el("thead");
+            var htr = el("tr");
+            function head(text, num) { htr.appendChild(el("th", num ? "num" : "", text)); }
+            head("Order", false);
+            head("Phần", true);
+            if (showTray) head("Tray", true);
+            if (showML) head("Món lẻ", true);
+            if (showFee) head("Phí giao", true);
+            if (mode === "dual") {
+              head("Trả", false);
+              head("Anh trả tiệm", true);
+              head("Tiệm nợ anh", true);
+            } else if (mode === "anh") {
+              head("Anh trả tiệm", true);
+            } else if (mode === "tiem") {
+              head("Tiệm nợ anh", true);
             } else {
-              tr.appendChild(editCell(r, "anhtra", r.anhTra, fmtMoney(r.anhTra)));
+              head("Trả tiệm", true);
             }
-            tbody.appendChild(tr);
-          });
-          table.appendChild(tbody);
-          var tfoot = el("tfoot");
-          var ftr = el("tr");
-          ftr.appendChild(el("td", "kt-name", "Tổng · " + g.rows.length + " order"));
-          ftr.appendChild(el("td", "num", String(g.portions)));
-          if (showTray) ftr.appendChild(el("td", "num", String(g.trays)));
-          if (showML) ftr.appendChild(el("td", "num", dualCol ? "—" : fmtMoney(g.monLe)));
-          if (showFee) {
-            var feeSum = 0;
-            g.rows.forEach(function (r) { feeSum += ((kind === "bep" || kind === "trua" || kind === "toi") ? r.fee : r.feeDisp) || 0; });
-            ftr.appendChild(el("td", "num", feeSum > 0 ? fmtMoney(feeSum) : "—"));
+            thead.appendChild(htr);
+            table.appendChild(thead);
+            var tbody = el("tbody");
+            rows.forEach(function (r) {
+              var tr = el("tr");
+              var nameTd = el("td", "kt-name", r.label);
+              if (mode !== "dual" && r.oid != null && dayStr) {
+                var flip = el("button", "kt-flip", r.payee === "chris" ? "⇄ qua Tiệm" : "⇄ qua Anh");
+                flip.type = "button";
+                flip.title = "Đổi người khách đã trả";
+                flip.addEventListener("click", function () {
+                  setToggle(dayStr, "ko-" + r.oid, "payee_thinh", r.payee !== "chris", renderKitchenTotals);
+                  renderKitchenTotals();
+                });
+                nameTd.appendChild(flip);
+              }
+              tr.appendChild(nameTd);
+              tr.appendChild(editCell(r, "portions", r.portions, r.portions > 0 ? String(r.portions) : "—"));
+              if (showTray) tr.appendChild(editCell(r, "trays", r.trays, r.trays > 0 ? String(r.trays) : "—"));
+              if (showML) tr.appendChild(editCell(r, "monle", r.monLe, r.monLe > 0 ? fmtMoney(r.monLe) : "—"));
+              if (showFee) {
+                var feeTxt = "—";
+                if (kind === "bep" || kind === "trua" || kind === "toi") {
+                  if (r.fee > 0) feeTxt = fmtMoney(r.fee) + (r.payee === "shop" ? " (tiệm giữ)" : "");
+                } else if (r.feeDisp > 0) {
+                  feeTxt = fmtMoney(r.feeDisp);
+                }
+                tr.appendChild(editCell(r, "fee", (kind === "bep" || kind === "trua" || kind === "toi") ? r.fee : r.feeDisp, feeTxt, "num kt-fee"));
+              }
+              if (mode === "dual") {
+                tr.appendChild(el("td", "", r.payee === "chris" ? "Anh" : "Tiệm"));
+                if (r.payee === "chris") {
+                  tr.appendChild(editCell(r, "anhtra", r.anhTra, fmtMoney(r.anhTra)));
+                  tr.appendChild(el("td", "num", "—"));
+                } else {
+                  tr.appendChild(el("td", "num", "—"));
+                  tr.appendChild(editCell(r, "tiemno", r.tiemNo, fmtMoney(r.tiemNo)));
+                }
+              } else if (mode === "anh") {
+                tr.appendChild(editCell(r, "anhtra", r.anhTra, fmtMoney(r.anhTra)));
+              } else if (mode === "tiem") {
+                tr.appendChild(editCell(r, "tiemno", r.tiemNo, fmtMoney(r.tiemNo)));
+              } else {
+                tr.appendChild(editCell(r, "anhtra", r.anhTra, fmtMoney(r.anhTra)));
+              }
+              tbody.appendChild(tr);
+            });
+            table.appendChild(tbody);
+            var tfoot = el("tfoot");
+            var ftr = el("tr");
+            var pSum = 0, tSum = 0, mlSum = 0, fSum = 0, aSum = 0, nSum = 0;
+            rows.forEach(function (r) {
+              pSum += r.portions || 0;
+              tSum += r.trays || 0;
+              mlSum += r.monLe || 0;
+              fSum += ((kind === "bep" || kind === "trua" || kind === "toi") ? r.fee : r.feeDisp) || 0;
+              aSum += r.anhTra || 0;
+              nSum += r.tiemNo || 0;
+            });
+            ftr.appendChild(el("td", "kt-name", "Tổng · " + rows.length + " order"));
+            ftr.appendChild(el("td", "num", String(pSum)));
+            if (showTray) ftr.appendChild(el("td", "num", String(tSum)));
+            if (showML) ftr.appendChild(el("td", "num", mode === "single" ? fmtMoney(mlSum) : "—"));
+            if (showFee) ftr.appendChild(el("td", "num", fSum > 0 ? fmtMoney(fSum) : "—"));
+            if (mode === "dual") {
+              ftr.appendChild(el("td", "", ""));
+              ftr.appendChild(el("td", "num", fmtMoney(aSum)));
+              ftr.appendChild(el("td", "num", fmtMoney(nSum)));
+            } else if (mode === "tiem") {
+              ftr.appendChild(el("td", "num", fmtMoney(nSum)));
+            } else {
+              ftr.appendChild(el("td", "num", fmtMoney(aSum)));
+            }
+            tfoot.appendChild(ftr);
+            table.appendChild(tfoot);
+            return table;
           }
-          if (dualCol) {
-            ftr.appendChild(el("td", "", ""));
-            ftr.appendChild(el("td", "num", fmtMoney(g.anhTra)));
-            ftr.appendChild(el("td", "num", fmtMoney(g.tiemNo)));
+          if (dualCol && kind !== "ship") {
+            var chrisRows = g.rows.filter(function (r) { return r.payee === "chris"; });
+            var shopRows = g.rows.filter(function (r) { return r.payee !== "chris"; });
+            if (chrisRows.length) {
+              block.appendChild(el("div", "kt-subhead", "💵 Trả anh"));
+              block.appendChild(makeTable(chrisRows, "anh"));
+            }
+            if (shopRows.length) {
+              block.appendChild(el("div", "kt-subhead", "🏪 Trả tiệm"));
+              block.appendChild(makeTable(shopRows, "tiem"));
+            }
           } else {
-            ftr.appendChild(el("td", "num", fmtMoney(g.anhTra)));
+            block.appendChild(makeTable(g.rows, dualCol ? "dual" : "single"));
           }
-          tfoot.appendChild(ftr);
-          table.appendChild(tfoot);
-          block.appendChild(table);
           if ((kind === "bep" || kind === "trua" || kind === "toi") && g.feesReturned > 0) {
             block.appendChild(el("div", "totals-sub kt-fee-total", "Tổng phí giao trả tiệm: " + fmtMoney(g.feesReturned)));
           }
@@ -5122,7 +5176,7 @@
           ktDayline.textContent = kitchenDayLabel(kd);
           var groups = kitchenSettlement(kd.day);
           ktBody.innerHTML = "";
-          ktBody.appendChild(el("div", "totals-sub", "✏️ Bấm vào số trong bảng để sửa — tổng tự cập nhật theo số anh sửa. Để trống khi sửa = xoá sửa, dùng lại số tự tính."));
+          ktBody.appendChild(el("div", "totals-sub", "✏️ Bấm vào số trong bảng để sửa — tổng tự cập nhật theo số anh sửa. Để trống khi sửa = xoá sửa, dùng lại số tự tính. Bấm ⇄ trên order để đổi trả anh ↔ trả tiệm."));
           ktBody.appendChild(buildSettleTable("Bảng 1 — Giao hàng", groups.sang, "sang", kd.day));
           ktBody.appendChild(buildSettleTable("Bảng 2 — Pick up", groups.pickup, "pickup", kd.day));
           ktBody.appendChild(buildSettleTable("Bảng 3 — Bếp giao", groups.bep, "bep", kd.day));
@@ -8863,7 +8917,7 @@
    quay lai app / moi 5 phut, trang tu kiem tra version.json tren
    server — neu server co ban moi hon ban dang chay thi tu load
    lai 1 lan. Dien thoai khong con giu ban cu. */
-window.__BUILD__ = "20261213-2025";
+window.__BUILD__ = "20261216-2245";
 (function () {
   var KEY = "build-reloaded-for";
   function check() {
