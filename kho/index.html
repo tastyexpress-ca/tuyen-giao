@@ -64,6 +64,13 @@
   .edit{border:none;background:none;font-size:18px;cursor:pointer;padding:6px;color:var(--muted)}
   .fab{position:fixed;right:16px;bottom:calc(18px + env(safe-area-inset-bottom));background:var(--brand);color:#fff;border:none;border-radius:999px;padding:14px 20px;font-size:16px;font-weight:700;box-shadow:0 6px 18px rgba(138,61,18,.4);cursor:pointer;z-index:6}
   .empty{text-align:center;color:var(--muted);padding:34px 10px}
+  .hrow{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin-bottom:8px;display:flex;align-items:center;gap:10px}
+  .hrow .delta{font-weight:800;font-size:17px;min-width:64px}
+  .hrow .delta.in{color:var(--ok)}
+  .hrow .delta.out{color:var(--bad)}
+  .hrow .hinfo{flex:1;min-width:0}
+  .hrow .hname{font-weight:700}
+  .hrow .hmeta{color:var(--muted);font-size:13px;margin-top:1px}
   .panel{max-width:420px;margin:8vh auto 0;background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px 18px;box-shadow:0 4px 18px rgba(60,40,20,.08)}
   .panel h2{margin:0 0 4px;font-size:20px}
   .panel .co{color:var(--muted);font-size:12px;letter-spacing:.12em;text-transform:uppercase}
@@ -101,7 +108,7 @@
 </div>
 
 <div id="loginView" hidden>
-  <div class="panel">
+  <div class="panel" id="loginPanel">
     <div class="co">Crane Enterprise Inc</div>
     <h2 id="loginTitle">📦 Đăng nhập app Kho</h2>
     <label id="lbEmail">Email</label>
@@ -110,7 +117,39 @@
     <input id="fPass" type="password" autocomplete="current-password" />
     <button class="bigbtn" id="loginBtn" type="button">Đăng nhập</button>
     <div class="err" id="loginErr"></div>
+    <button class="bigbtn ghost" id="toRegBtn" type="button">Chưa có tài khoản? Đăng ký</button>
   </div>
+  <div class="panel" id="regPanel" hidden>
+    <div class="co">Crane Enterprise Inc</div>
+    <h2 id="regTitle">📦 Đăng ký tài khoản</h2>
+    <label id="lbRegName">Tên của bạn</label>
+    <input id="rName" type="text" autocomplete="name" />
+    <label id="lbRegEmail">Email</label>
+    <input id="rEmail" type="email" autocomplete="username" />
+    <label id="lbRegPass">Mật khẩu</label>
+    <input id="rPass" type="password" autocomplete="new-password" />
+    <label id="lbRegPass2">Nhập lại mật khẩu</label>
+    <input id="rPass2" type="password" autocomplete="new-password" />
+    <button class="bigbtn" id="regBtn" type="button">Đăng ký</button>
+    <div class="err" id="regErr"></div>
+    <button class="bigbtn ghost" id="toLoginBtn" type="button">Đã có tài khoản? Đăng nhập</button>
+  </div>
+</div>
+
+<div id="histView" hidden>
+  <header>
+    <div class="row">
+      <div>
+        <div class="co">Crane Enterprise Inc</div>
+        <h1 id="histTitle">📋 Lịch sử nhập / xuất kho</h1>
+      </div>
+      <button class="hbtn" id="histBackBtn" type="button">← Kho</button>
+    </div>
+  </header>
+  <main>
+    <div class="sub" id="histSub">Đang tải…</div>
+    <div id="histList"></div>
+  </main>
 </div>
 
 <div id="appView" hidden>
@@ -121,6 +160,7 @@
         <h1 id="appTitle">📦 Kho nguyên liệu &amp; vật tư</h1>
       </div>
       <div>
+        <button class="hbtn" id="histBtn" type="button">📋</button>
         <button class="hbtn" id="langBtn" type="button">🌐</button>
         <button class="hbtn" id="logoutBtn" type="button">Đăng xuất</button>
       </div>
@@ -184,9 +224,9 @@
   var editId = null;
 
   var T = {
-    vi: { loginTitle: "📦 Đăng nhập app Kho", password: "Mật khẩu", login: "Đăng nhập", loginErr: "Đăng nhập chưa được — kiểm tra lại email/mật khẩu nhé.", connErr: "Không kết nối được — thử lại nhé.", logout: "Đăng xuất", appTitle: "📦 Kho nguyên liệu & vật tư", loading: "Đang tải…", search: "🔎 Tìm món…", all: "Tất cả", ing: "Nguyên liệu", sup: "Vật tư", foot: "Bấm số lượng để nhập số mới · ⚠️ = sắp hết (dưới mức tối thiểu đã đặt)", sum: "{n} món trong kho", sumLow: " · ⚠️ {n} món sắp hết", out: "HẾT HÀNG", low: "⚠️ SẮP HẾT", unit: "đơn vị: ", min: "tối thiểu ", empty: "Chưa có món nào. Bấm “＋ Thêm món” để bắt đầu nhé.", add: "＋ Thêm món", justNow: "vừa cập nhật", minAgo: "cập nhật {n} phút trước", hrAgo: "cập nhật {n} giờ trước", dayAgo: "cập nhật {n} ngày trước", qtyPrompt: "Số lượng mới cho “{name}” ({unit}):", unitWord: "đơn vị", saveFail: "Lưu chưa được — kiểm tra mạng rồi thử lại nhé", saved: "Đã lưu ✅", deleted: "Đã xoá", loadFail: "Không tải được dữ liệu — kéo lại trang thử nhé.", addTitle: "Thêm món", editTitle: "Sửa món", fName: "Tên món", fCat: "Nhóm", fUnit: "Đơn vị (bao, lb, thùng…)", fQty: "Số lượng hiện có", fMin: "Mức tối thiểu — dưới mức này app báo sắp hết (để 0 = không báo)", cancel: "Huỷ", save: "Lưu", del: "🗑 Xoá món này", nameReq: "Chưa nhập tên món.", saveErr: "Lưu chưa được — thử lại nhé.", delErr: "Xoá chưa được — thử lại nhé.", confirmDel: "Xoá món này khỏi kho?" },
-    en: { loginTitle: "📦 Sign in to Inventory", password: "Password", login: "Sign in", loginErr: "Sign-in failed — please check your email/password.", connErr: "Can't connect — please try again.", logout: "Log out", appTitle: "📦 Inventory — Ingredients & Supplies", loading: "Loading…", search: "🔎 Search items…", all: "All", ing: "Ingredients", sup: "Supplies", foot: "Tap the quantity to type a new number · ⚠️ = running low (below the minimum you set)", sum: "{n} items in inventory", sumLow: " · ⚠️ {n} running low", out: "OUT OF STOCK", low: "⚠️ LOW", unit: "unit: ", min: "min ", empty: "No items yet. Tap “＋ Add item” to start.", add: "＋ Add item", justNow: "just updated", minAgo: "updated {n} min ago", hrAgo: "updated {n} hr ago", dayAgo: "updated {n} days ago", qtyPrompt: "New quantity for “{name}” ({unit}):", unitWord: "unit", saveFail: "Couldn't save — check your connection and try again", saved: "Saved ✅", deleted: "Deleted", loadFail: "Couldn't load data — try reloading the page.", addTitle: "Add item", editTitle: "Edit item", fName: "Item name", fCat: "Category", fUnit: "Unit (bag, lb, case…)", fQty: "Quantity on hand", fMin: "Minimum level — the app warns when stock falls below this (0 = no warning)", cancel: "Cancel", save: "Save", del: "🗑 Delete this item", nameReq: "Please enter an item name.", saveErr: "Couldn't save — please try again.", delErr: "Couldn't delete — please try again.", confirmDel: "Delete this item from inventory?" },
-    es: { loginTitle: "📦 Iniciar sesión en Inventario", password: "Contraseña", login: "Iniciar sesión", loginErr: "No se pudo iniciar sesión — revisa tu correo/contraseña.", connErr: "Sin conexión — inténtalo de nuevo.", logout: "Salir", appTitle: "📦 Inventario — Ingredientes y Suministros", loading: "Cargando…", search: "🔎 Buscar artículos…", all: "Todos", ing: "Ingredientes", sup: "Suministros", foot: "Toca la cantidad para escribir un número nuevo · ⚠️ = por agotarse (debajo del mínimo)", sum: "{n} artículos en inventario", sumLow: " · ⚠️ {n} por agotarse", out: "AGOTADO", low: "⚠️ POR AGOTARSE", unit: "unidad: ", min: "mínimo ", empty: "Aún no hay artículos. Toca “＋ Agregar” para empezar.", add: "＋ Agregar", justNow: "actualizado ahora", minAgo: "actualizado hace {n} min", hrAgo: "actualizado hace {n} h", dayAgo: "actualizado hace {n} días", qtyPrompt: "Nueva cantidad para “{name}” ({unit}):", unitWord: "unidad", saveFail: "No se pudo guardar — revisa tu conexión e inténtalo de nuevo", saved: "Guardado ✅", deleted: "Eliminado", loadFail: "No se pudieron cargar los datos — recarga la página.", addTitle: "Agregar artículo", editTitle: "Editar artículo", fName: "Nombre del artículo", fCat: "Categoría", fUnit: "Unidad (bolsa, lb, caja…)", fQty: "Cantidad actual", fMin: "Nivel mínimo — la app avisa cuando baja de este nivel (0 = sin aviso)", cancel: "Cancelar", save: "Guardar", del: "🗑 Eliminar artículo", nameReq: "Escribe el nombre del artículo.", saveErr: "No se pudo guardar — inténtalo de nuevo.", delErr: "No se pudo eliminar — inténtalo de nuevo.", confirmDel: "¿Eliminar este artículo del inventario?" }
+    vi: { loginTitle: "📦 Đăng nhập app Kho", password: "Mật khẩu", login: "Đăng nhập", loginErr: "Đăng nhập chưa được — kiểm tra lại email/mật khẩu nhé.", connErr: "Không kết nối được — thử lại nhé.", logout: "Đăng xuất", appTitle: "📦 Kho nguyên liệu & vật tư", loading: "Đang tải…", search: "🔎 Tìm món…", all: "Tất cả", ing: "Nguyên liệu", sup: "Vật tư", foot: "Bấm số lượng để nhập số mới · ⚠️ = sắp hết (dưới mức tối thiểu đã đặt)", sum: "{n} món trong kho", sumLow: " · ⚠️ {n} món sắp hết", out: "HẾT HÀNG", low: "⚠️ SẮP HẾT", unit: "đơn vị: ", min: "tối thiểu ", empty: "Chưa có món nào. Bấm “＋ Thêm món” để bắt đầu nhé.", add: "＋ Thêm món", justNow: "vừa cập nhật", minAgo: "cập nhật {n} phút trước", hrAgo: "cập nhật {n} giờ trước", dayAgo: "cập nhật {n} ngày trước", qtyPrompt: "Số lượng mới cho “{name}” ({unit}):", unitWord: "đơn vị", saveFail: "Lưu chưa được — kiểm tra mạng rồi thử lại nhé", saved: "Đã lưu ✅", deleted: "Đã xoá", loadFail: "Không tải được dữ liệu — kéo lại trang thử nhé.", addTitle: "Thêm món", editTitle: "Sửa món", fName: "Tên món", fCat: "Nhóm", fUnit: "Đơn vị (bao, lb, thùng…)", fQty: "Số lượng hiện có", fMin: "Mức tối thiểu — dưới mức này app báo sắp hết (để 0 = không báo)", cancel: "Huỷ", save: "Lưu", del: "🗑 Xoá món này", nameReq: "Chưa nhập tên món.", saveErr: "Lưu chưa được — thử lại nhé.", delErr: "Xoá chưa được — thử lại nhé.", confirmDel: "Xoá món này khỏi kho?", regTitle: "📦 Đăng ký tài khoản", fYourName: "Tên của bạn", confirmPass: "Nhập lại mật khẩu", register: "Đăng ký", toReg: "Chưa có tài khoản? Đăng ký", toLogin: "Đã có tài khoản? Đăng nhập", passMismatch: "Mật khẩu nhập lại chưa khớp.", passShort: "Mật khẩu phải có ít nhất 6 ký tự.", nameShort: "Chưa nhập tên của bạn.", regErr: "Đăng ký chưa được — email này có thể đã có tài khoản, thử đăng nhập nhé.", regOk: "Đăng ký xong ✅ Giờ đăng nhập để vào app nhé.", histTitle: "📋 Lịch sử nhập / xuất kho", backToStock: "← Kho", histLoading: "Đang tải…", histEmpty: "Chưa có lần nhập/xuất nào.", histFail: "Không tải được lịch sử.", tookOut: "lấy ra", stockedIn: "nhập vào", remain: "còn" },
+    en: { loginTitle: "📦 Sign in to Inventory", password: "Password", login: "Sign in", loginErr: "Sign-in failed — please check your email/password.", connErr: "Can't connect — please try again.", logout: "Log out", appTitle: "📦 Inventory — Ingredients & Supplies", loading: "Loading…", search: "🔎 Search items…", all: "All", ing: "Ingredients", sup: "Supplies", foot: "Tap the quantity to type a new number · ⚠️ = running low (below the minimum you set)", sum: "{n} items in inventory", sumLow: " · ⚠️ {n} running low", out: "OUT OF STOCK", low: "⚠️ LOW", unit: "unit: ", min: "min ", empty: "No items yet. Tap “＋ Add item” to start.", add: "＋ Add item", justNow: "just updated", minAgo: "updated {n} min ago", hrAgo: "updated {n} hr ago", dayAgo: "updated {n} days ago", qtyPrompt: "New quantity for “{name}” ({unit}):", unitWord: "unit", saveFail: "Couldn't save — check your connection and try again", saved: "Saved ✅", deleted: "Deleted", loadFail: "Couldn't load data — try reloading the page.", addTitle: "Add item", editTitle: "Edit item", fName: "Item name", fCat: "Category", fUnit: "Unit (bag, lb, case…)", fQty: "Quantity on hand", fMin: "Minimum level — the app warns when stock falls below this (0 = no warning)", cancel: "Cancel", save: "Save", del: "🗑 Delete this item", nameReq: "Please enter an item name.", saveErr: "Couldn't save — please try again.", delErr: "Couldn't delete — please try again.", confirmDel: "Delete this item from inventory?", regTitle: "📦 Create an account", fYourName: "Your name", confirmPass: "Confirm password", register: "Sign up", toReg: "No account yet? Sign up", toLogin: "Already have an account? Sign in", passMismatch: "The passwords don't match.", passShort: "Password must be at least 6 characters.", nameShort: "Please enter your name.", regErr: "Couldn't sign up — this email may already have an account, try signing in.", regOk: "Account created ✅ Now sign in to open the app.", histTitle: "📋 Stock in / out history", backToStock: "← Stock", histLoading: "Loading…", histEmpty: "No stock movements yet.", histFail: "Couldn't load history.", tookOut: "took out", stockedIn: "stocked in", remain: "left" },
+    es: { loginTitle: "📦 Iniciar sesión en Inventario", password: "Contraseña", login: "Iniciar sesión", loginErr: "No se pudo iniciar sesión — revisa tu correo/contraseña.", connErr: "Sin conexión — inténtalo de nuevo.", logout: "Salir", appTitle: "📦 Inventario — Ingredientes y Suministros", loading: "Cargando…", search: "🔎 Buscar artículos…", all: "Todos", ing: "Ingredientes", sup: "Suministros", foot: "Toca la cantidad para escribir un número nuevo · ⚠️ = por agotarse (debajo del mínimo)", sum: "{n} artículos en inventario", sumLow: " · ⚠️ {n} por agotarse", out: "AGOTADO", low: "⚠️ POR AGOTARSE", unit: "unidad: ", min: "mínimo ", empty: "Aún no hay artículos. Toca “＋ Agregar” para empezar.", add: "＋ Agregar", justNow: "actualizado ahora", minAgo: "actualizado hace {n} min", hrAgo: "actualizado hace {n} h", dayAgo: "actualizado hace {n} días", qtyPrompt: "Nueva cantidad para “{name}” ({unit}):", unitWord: "unidad", saveFail: "No se pudo guardar — revisa tu conexión e inténtalo de nuevo", saved: "Guardado ✅", deleted: "Eliminado", loadFail: "No se pudieron cargar los datos — recarga la página.", addTitle: "Agregar artículo", editTitle: "Editar artículo", fName: "Nombre del artículo", fCat: "Categoría", fUnit: "Unidad (bolsa, lb, caja…)", fQty: "Cantidad actual", fMin: "Nivel mínimo — la app avisa cuando baja de este nivel (0 = sin aviso)", cancel: "Cancelar", save: "Guardar", del: "🗑 Eliminar artículo", nameReq: "Escribe el nombre del artículo.", saveErr: "No se pudo guardar — inténtalo de nuevo.", delErr: "No se pudo eliminar — inténtalo de nuevo.", confirmDel: "¿Eliminar este artículo del inventario?", regTitle: "📦 Crear una cuenta", fYourName: "Tu nombre", confirmPass: "Confirmar contraseña", register: "Registrarse", toReg: "¿No tienes cuenta? Regístrate", toLogin: "¿Ya tienes cuenta? Inicia sesión", passMismatch: "Las contraseñas no coinciden.", passShort: "La contraseña debe tener al menos 6 caracteres.", nameShort: "Escribe tu nombre.", regErr: "No se pudo registrar — este correo puede ya tener una cuenta, intenta iniciar sesión.", regOk: "Cuenta creada ✅ Ahora inicia sesión para abrir la app.", histTitle: "📋 Historial de entradas / salidas", backToStock: "← Inventario", histLoading: "Cargando…", histEmpty: "Aún no hay movimientos.", histFail: "No se pudo cargar el historial.", tookOut: "sacó", stockedIn: "ingresó", remain: "quedan" }
   };
   function t(k, vars) {
     var s = (T[lang] && T[lang][k]) || T.vi[k] || k;
@@ -224,6 +264,15 @@
     var sel = $("dCat");
     sel.options[0].text = t("ing");
     sel.options[1].text = t("sup");
+    $("regTitle").textContent = t("regTitle");
+    $("lbRegName").textContent = t("fYourName");
+    $("lbRegPass").textContent = t("password");
+    $("lbRegPass2").textContent = t("confirmPass");
+    $("regBtn").textContent = t("register");
+    $("toRegBtn").textContent = t("toReg");
+    $("toLoginBtn").textContent = t("toLogin");
+    $("histTitle").textContent = t("histTitle");
+    $("histBackBtn").textContent = t("backToStock");
     if ($("appView").hidden === false) render();
   }
   function refreshSession() {
@@ -261,6 +310,16 @@
     $("langView").hidden = view !== "lang";
     $("loginView").hidden = view !== "login";
     $("appView").hidden = view !== "app";
+    $("histView").hidden = view !== "hist";
+  }
+  function who() { return (session && (session.name || session.email)) || ""; }
+  function logChange(it, delta, qtyAfter) {
+    if (!delta) return;
+    api("/rest/v1/inventory_log", {
+      method: "POST",
+      headers: { "Prefer": "return=minimal" },
+      body: JSON.stringify({ item_id: it.id || null, item_name: it.name, email: who(), delta: delta, qty_after: qtyAfter })
+    }).catch(function () {});
   }
   function afterLang() {
     applyLang();
@@ -277,14 +336,44 @@
     }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
       .then(function (res) {
         if (!res.ok || !res.d.access_token) { err.textContent = t("loginErr"); return; }
-        session = { access_token: res.d.access_token, refresh_token: res.d.refresh_token, email: email };
+        var nm = (res.d.user && res.d.user.user_metadata && res.d.user.user_metadata.name) || "";
+        session = { access_token: res.d.access_token, refresh_token: res.d.refresh_token, email: email, name: nm };
         localStorage.setItem(KEY, JSON.stringify(session));
         show("app"); load();
+      }).catch(function () { err.textContent = t("connErr"); });
+  }
+  function doRegister() {
+    var name = $("rName").value.trim();
+    var email = $("rEmail").value.trim(), p1 = $("rPass").value, p2 = $("rPass2").value;
+    var err = $("regErr"); err.textContent = "";
+    if (!name) { err.textContent = t("nameShort"); return; }
+    if (p1.length < 6) { err.textContent = t("passShort"); return; }
+    if (p1 !== p2) { err.textContent = t("passMismatch"); return; }
+    fetch(BASE + "/auth/v1/signup", {
+      method: "POST",
+      headers: { "apikey": ANON, "Content-Type": "application/json" },
+      body: JSON.stringify({ email: email, password: p1, data: { name: name } })
+    }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+      .then(function (res) {
+        if (res.d && res.d.access_token) {
+          session = { access_token: res.d.access_token, refresh_token: res.d.refresh_token, email: email, name: name };
+          localStorage.setItem(KEY, JSON.stringify(session));
+          show("app"); load();
+          return;
+        }
+        if (res.d && (res.d.id || (res.d.user && res.d.user.id))) {
+          $("loginPanel").hidden = false; $("regPanel").hidden = true;
+          $("loginErr").textContent = t("regOk");
+          $("fEmail").value = email;
+          return;
+        }
+        err.textContent = t("regErr");
       }).catch(function () { err.textContent = t("connErr"); });
   }
   function doLogout() {
     session = null;
     try { localStorage.removeItem(KEY); } catch (e) {}
+    $("regPanel").hidden = true; $("loginPanel").hidden = false;
     show("login");
   }
   function isLow(it) { return Number(it.min_qty) > 0 && Number(it.qty) <= Number(it.min_qty); }
@@ -337,7 +426,8 @@
       method: "PATCH",
       headers: { "Prefer": "return=minimal" },
       body: JSON.stringify({ qty: newQty, updated_at: new Date().toISOString() })
-    }).catch(function () { it.qty = old; render(); toast(t("saveFail")); });
+    }).then(function () { logChange(it, newQty - Number(old), newQty); })
+      .catch(function () { it.qty = old; render(); toast(t("saveFail")); });
   }
   function openDlg(it) {
     editId = it ? it.id : null;
@@ -362,11 +452,39 @@
       min_qty: Number($("dMin").value) || 0,
       updated_at: new Date().toISOString()
     };
+    var oldItem = editId ? items.filter(function (x) { return x.id === editId; })[0] : null;
     var p = editId
       ? api("/rest/v1/inventory_items?id=eq." + editId, { method: "PATCH", headers: { "Prefer": "return=minimal" }, body: JSON.stringify(body) })
-      : api("/rest/v1/inventory_items", { method: "POST", headers: { "Prefer": "return=minimal" }, body: JSON.stringify(body) });
-    p.then(function () { $("itemDlg").close(); toast(t("saved")); load(); })
+      : api("/rest/v1/inventory_items", { method: "POST", headers: { "Prefer": "return=representation" }, body: JSON.stringify(body) });
+    p.then(function (rows) {
+        $("itemDlg").close(); toast(t("saved"));
+        if (oldItem) logChange(oldItem, body.qty - Number(oldItem.qty), body.qty);
+        else if (rows && rows[0] && body.qty) logChange(rows[0], body.qty, body.qty);
+        load();
+      })
      .catch(function () { $("dErr").textContent = t("saveErr"); });
+  }
+  function fmtTime(ts) {
+    if (!ts) return "";
+    var d = new Date(ts);
+    return d.toLocaleDateString("en-US", { month: "numeric", day: "numeric" }) + " " + d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  }
+  function openHist() {
+    show("hist");
+    $("histSub").textContent = t("histLoading");
+    $("histList").innerHTML = "";
+    api("/rest/v1/inventory_log?select=*&order=created_at.desc&limit=100")
+      .then(function (rows) {
+        rows = rows || [];
+        $("histSub").textContent = rows.length ? "" : t("histEmpty");
+        $("histList").innerHTML = rows.map(function (r) {
+          var inn = Number(r.delta) > 0;
+          return '<div class="hrow"><div class="delta ' + (inn ? "in" : "out") + '">' + (inn ? "+" : "−") + fmtQty(Math.abs(Number(r.delta))) + "</div>" +
+            '<div class="hinfo"><div class="hname">' + esc(r.item_name) + "</div>" +
+            '<div class="hmeta">' + esc(r.email || "") + " " + (inn ? esc(t("stockedIn")) : esc(t("tookOut"))) + " · " + esc(t("remain")) + " " + fmtQty(r.qty_after) + " · " + esc(fmtTime(r.created_at)) + "</div></div></div>";
+        }).join("");
+      })
+      .catch(function () { $("histSub").textContent = t("histFail"); });
   }
   function deleteItem() {
     if (!editId) return;
@@ -396,6 +514,12 @@
     });
   });
   $("langBtn").addEventListener("click", function () { show("lang"); });
+  $("histBtn").addEventListener("click", openHist);
+  $("histBackBtn").addEventListener("click", function () { show("app"); });
+  $("toRegBtn").addEventListener("click", function () { $("loginPanel").hidden = true; $("regPanel").hidden = false; });
+  $("toLoginBtn").addEventListener("click", function () { $("regPanel").hidden = true; $("loginPanel").hidden = false; });
+  $("regBtn").addEventListener("click", doRegister);
+  $("rPass2").addEventListener("keydown", function (e) { if (e.key === "Enter") doRegister(); });
   $("loginBtn").addEventListener("click", doLogin);
   $("fPass").addEventListener("keydown", function (e) { if (e.key === "Enter") doLogin(); });
   $("logoutBtn").addEventListener("click", doLogout);
@@ -432,7 +556,7 @@
 </script>
 <script>
 /* Tu dong cap nhat ban moi (Chris 2026-10-26) */
-window.__BUILD__ = "20261217-1344";
+window.__BUILD__ = "20261217-1345";
 (function () {
   var KEY = "build-reloaded-for";
   function check() {
