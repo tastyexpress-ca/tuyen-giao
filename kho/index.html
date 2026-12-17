@@ -4,6 +4,10 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Kho — CRANE ENTERPRISE INC</title>
+<link rel="apple-touch-icon" href="apple-touch-icon.png" />
+<link rel="icon" type="image/png" sizes="512x512" href="icon-512.png" />
+<link rel="manifest" href="manifest.webmanifest" />
+<meta name="theme-color" content="#ffffff" />
 <style>
   :root{
     --bg:#faf6f0; --card:#ffffff; --ink:#2b2118; --muted:#8a7a68;
@@ -92,6 +96,7 @@
   .micbtn{width:48px;height:44px;border-radius:10px;border:1px solid var(--line);background:#fdf9f3;font-size:20px;cursor:pointer}
   .notego{flex:1;height:44px;border:none;border-radius:10px;background:var(--brand2);color:#fff;font-size:16px;font-weight:700;cursor:pointer}
   .notemsg{margin-top:8px;font-size:14px;color:#555;white-space:pre-wrap}
+  .grouphead{font-weight:800;font-size:15px;margin:14px 0 6px;color:var(--brand2)}
   .outbar{position:sticky;bottom:0;padding:10px 0 4px;background:var(--bg)}
   .grow{display:flex;align-items:center;gap:10px;padding:9px 4px;border-bottom:1px solid var(--line)}
   .grow .gname{flex:1;font-weight:600}
@@ -227,6 +232,7 @@
       </div>
       <div id="outNoteMsg" class="notemsg"></div>
     </div>
+    <div id="outChips" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:4px"></div>
     <div id="outList"></div>
     <div class="err" id="outErr"></div>
     <div class="outbar"><button class="bigbtn" id="outSubmit" type="button">📤 Lấy hàng</button></div>
@@ -257,6 +263,7 @@
       </div>
       <div id="inNoteMsg" class="notemsg"></div>
     </div>
+    <div id="inChips" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:4px"></div>
     <div id="inList"></div>
     <div class="err" id="inErr"></div>
     <div class="outbar"><button class="bigbtn" id="inSubmit" type="button">📥 Nhập hàng</button></div>
@@ -518,14 +525,17 @@
   }
   var takeMap = {};
   function renderOutList() {
+    renderOutChips();
     var q = $("outQ").value.trim().toLowerCase();
     var sorted = items.slice().sort(function (a, b) {
       return (a.category + a.name).localeCompare(b.category + b.name);
-    }).filter(function (it) { return !q || it.name.toLowerCase().indexOf(q) >= 0; });
-    $("outList").innerHTML = sorted.map(function (it) {
+    }).filter(function (it) { return (!q || it.name.toLowerCase().indexOf(q) >= 0) && (!outCat || it.category === outCat); });
+    var html = "", lastCat = null;
+    sorted.forEach(function (it) {
+      if (it.category !== lastCat) { lastCat = it.category; html += '<div class="grouphead">' + esc(catLabel(it.category)) + "</div>"; }
       var low = Number(it.qty) <= Number(it.min_qty || 0);
       var badge = Number(it.qty) <= 0 ? ' <span class="badge">' + esc(t("out")) + "</span>" : (low ? ' <span class="badge">' + esc(t("low")) + "</span>" : "");
-      return '<div class="takerow">' +
+      html += '<div class="takerow">' +
         (it.image_path ? '<img class="thumb" src="' + esc(photoUrl(it.image_path)) + '" alt="" />' : "") +
         '<div class="info"><div class="name">' + esc(it.name) + badge + "</div>" +
         '<div class="meta">' + esc(t("outStock", { n: fmtQty(it.qty), unit: it.unit || "" })) + "</div></div>" +
@@ -533,16 +543,31 @@
         '<button type="button" data-takeplus="' + it.id + '">+</button>' +
         '<button type="button" data-count="' + it.id + '" data-kind="out">' + (countingIds[it.id] ? "⏳" : "📷") + "</button></div>" +
         "</div>";
-    }).join("");
+    });
+    $("outList").innerHTML = html;
   }
   var inMap = {};
+  var inCat = "", outCat = "";
+  function catChipsHtml(cur) {
+    var html = '<button class="chip' + (cur === "" ? " on" : "") + '" data-cat="" type="button">' + esc(t("all")) + "</button>";
+    cats.forEach(function (c) {
+      html += '<button class="chip' + (cur === c ? " on" : "") + '" data-cat="' + esc(c) + '" type="button">' + esc(catLabel(c)) + "</button>";
+    });
+    html += '<button class="chip" data-addgrp="1" type="button">' + esc(t("addGroup")) + "</button>";
+    return html;
+  }
+  function renderInChips() { $("inChips").innerHTML = catChipsHtml(inCat); }
+  function renderOutChips() { $("outChips").innerHTML = catChipsHtml(outCat); }
   function renderInList() {
+    renderInChips();
     var q = $("inQ").value.trim().toLowerCase();
     var sorted = items.slice().sort(function (a, b) {
       return (a.category + a.name).localeCompare(b.category + b.name);
-    }).filter(function (it) { return !q || it.name.toLowerCase().indexOf(q) >= 0; });
-    $("inList").innerHTML = sorted.map(function (it) {
-      return '<div class="takerow">' +
+    }).filter(function (it) { return (!q || it.name.toLowerCase().indexOf(q) >= 0) && (!inCat || it.category === inCat); });
+    var html = "", lastCat = null;
+    sorted.forEach(function (it) {
+      if (it.category !== lastCat) { lastCat = it.category; html += '<div class="grouphead">' + esc(catLabel(it.category)) + "</div>"; }
+      html += '<div class="takerow">' +
         (it.image_path ? '<img class="thumb" src="' + esc(photoUrl(it.image_path)) + '" alt="" />' : "") +
         '<div class="info"><div class="name">' + esc(it.name) + "</div>" +
         '<div class="meta">' + esc(t("outStock", { n: fmtQty(it.qty), unit: it.unit || "" })) + "</div></div>" +
@@ -550,7 +575,8 @@
         '<button type="button" data-inplus="' + it.id + '">+</button>' +
         '<button type="button" data-count="' + it.id + '" data-kind="in">' + (countingIds[it.id] ? "⏳" : "📷") + "</button></div>" +
         "</div>";
-    }).join("");
+    });
+    $("inList").innerHTML = html;
   }
   function submitIn() {
     $("inErr").textContent = "";
@@ -806,7 +832,7 @@
       .then(function (rows) {
         cats = (rows || []).map(function (r) { return r.name; });
         if (!cats.length) cats = ["Nguyên liệu", "Vật tư"];
-        renderChips();
+        renderChips(); renderInChips(); renderOutChips();
       })
       .catch(function () { if (!cats.length) { cats = ["Nguyên liệu", "Vật tư"]; renderChips(); } });
   }
@@ -1162,6 +1188,20 @@
   $("outNoteGo").addEventListener("click", function () { submitNote("out"); });
   setupMic("inMic", "inNote");
   setupMic("outMic", "outNote");
+  $("inChips").addEventListener("click", function (e) {
+    if (e.target.closest("[data-addgrp]")) { openGrpDlg(); return; }
+    var c = e.target.closest("[data-cat]");
+    if (!c) return;
+    inCat = c.getAttribute("data-cat") || "";
+    renderInList();
+  });
+  $("outChips").addEventListener("click", function (e) {
+    if (e.target.closest("[data-addgrp]")) { openGrpDlg(); return; }
+    var c = e.target.closest("[data-cat]");
+    if (!c) return;
+    outCat = c.getAttribute("data-cat") || "";
+    renderOutList();
+  });
   $("inList").addEventListener("click", function (e) {
     var cb = e.target.closest("[data-count]");
     if (cb) startCount(cb.getAttribute("data-count"), "in");
@@ -1264,7 +1304,7 @@
 </script>
 <script>
 /* Tu dong cap nhat ban moi (Chris 2026-10-26) */
-window.__BUILD__ = "20261217-1625";
+window.__BUILD__ = "20261217-1640";
 (function () {
   var KEY = "build-reloaded-for";
   function check() {
