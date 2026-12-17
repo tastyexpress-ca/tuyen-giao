@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Kho — CRANE ENTERPRISE INC</title>
+<style>
+  :root{
+    --bg:#faf6f0; --card:#ffffff; --ink:#2b2118; --muted:#8a7a68;
+    --brand:#b4551f; --brand2:#8a3d12; --line:#eadfce;
+    --ok:#2e7d32; --warn:#e65100; --bad:#c62828;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:16px}
+  header{position:sticky;top:0;z-index:5;background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff;padding:14px 16px 12px;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+  header .co{font-size:12px;letter-spacing:.14em;opacity:.85;text-transform:uppercase}
+  header h1{margin:2px 0 0;font-size:22px}
+  header .row{display:flex;justify-content:space-between;align-items:flex-end;gap:10px}
+  .hbtn{background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer;white-space:nowrap}
+  main{max-width:640px;margin:0 auto;padding:14px 12px 90px}
+  .sub{color:var(--muted);font-size:14px;margin:2px 2px 10px}
+  .tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+  .tools input[type=search]{flex:1;min-width:140px;padding:11px 12px;border:1px solid var(--line);border-radius:12px;font-size:16px;background:#fff}
+  .chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:9px 14px;font-size:14px;cursor:pointer}
+  .chip.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px;display:flex;align-items:center;gap:10px;box-shadow:0 1px 3px rgba(60,40,20,.05)}
+  .card.low{border-color:#f3c1c1;background:#fff7f7}
+  .info{flex:1;min-width:0}
+  .name{font-weight:700;font-size:17px}
+  .meta{color:var(--muted);font-size:13px;margin-top:2px}
+  .badge{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:2px 8px;margin-left:6px;vertical-align:2px}
+  .badge.low{background:#fdecea;color:var(--bad)}
+  .badge.out{background:var(--bad);color:#fff}
+  .stepper{display:flex;align-items:center;gap:6px}
+  .stepper button{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:#fdf9f3;font-size:20px;font-weight:700;cursor:pointer;color:var(--brand2)}
+  .stepper button:active{transform:scale(.94)}
+  .qty{min-width:52px;text-align:center;font-size:20px;font-weight:800;cursor:pointer;padding:6px 2px}
+  .qty small{display:block;font-size:11px;color:var(--muted);font-weight:600}
+  .edit{border:none;background:none;font-size:18px;cursor:pointer;padding:6px;color:var(--muted)}
+  .fab{position:fixed;right:16px;bottom:calc(18px + env(safe-area-inset-bottom));background:var(--brand);color:#fff;border:none;border-radius:999px;padding:14px 20px;font-size:16px;font-weight:700;box-shadow:0 6px 18px rgba(138,61,18,.4);cursor:pointer;z-index:6}
+  .empty{text-align:center;color:var(--muted);padding:34px 10px}
+  /* login + form */
+  .panel{max-width:420px;margin:8vh auto 0;background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px 18px;box-shadow:0 4px 18px rgba(60,40,20,.08)}
+  .panel h2{margin:0 0 4px;font-size:20px}
+  .panel .co{color:var(--muted);font-size:12px;letter-spacing:.12em;text-transform:uppercase}
+  .panel label{display:block;font-size:13px;color:var(--muted);margin:14px 0 5px}
+  .panel input,.panel select{width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;font-size:16px;background:#fff}
+  .bigbtn{width:100%;margin-top:18px;background:var(--brand);color:#fff;border:none;border-radius:12px;padding:13px;font-size:16px;font-weight:700;cursor:pointer}
+  .err{color:var(--bad);font-size:14px;min-height:18px;margin-top:10px}
+  dialog{border:none;border-radius:18px;padding:0;width:min(430px,94vw)}
+  dialog::backdrop{background:rgba(30,20,10,.45)}
+  dialog .panel{margin:0;box-shadow:none;border:none}
+  .rowbtns{display:flex;gap:8px}
+  .rowbtns .bigbtn{flex:1}
+  .ghost{background:#f3ead9 !important;color:var(--ink) !important}
+  .danger{background:#fdecea !important;color:var(--bad) !important}
+  #toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);background:#2b2118;color:#fff;padding:11px 18px;border-radius:999px;font-size:14px;opacity:0;pointer-events:none;transition:.25s;z-index:9;max-width:92vw;text-align:center}
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .foot{color:var(--muted);font-size:12px;text-align:center;margin-top:16px}
+</style>
+</head>
+<body>
+
+<div id="loginView" hidden>
+  <div class="panel">
+    <div class="co">Crane Enterprise Inc</div>
+    <h2>📦 Đăng nhập app Kho</h2>
+    <label>Email</label>
+    <input id="fEmail" type="email" autocomplete="username" />
+    <label>Mật khẩu</label>
+    <input id="fPass" type="password" autocomplete="current-password" />
+    <button class="bigbtn" id="loginBtn" type="button">Đăng nhập</button>
+    <div class="err" id="loginErr"></div>
+  </div>
+</div>
+
+<div id="appView" hidden>
+  <header>
+    <div class="row">
+      <div>
+        <div class="co">Crane Enterprise Inc</div>
+        <h1>📦 Kho nguyên liệu &amp; vật tư</h1>
+      </div>
+      <button class="hbtn" id="logoutBtn" type="button">Đăng xuất</button>
+    </div>
+  </header>
+  <main>
+    <div class="sub" id="sumLine">Đang tải…</div>
+    <div class="tools">
+      <input type="search" id="q" placeholder="🔎 Tìm món…" />
+      <button class="chip on" data-cat="" type="button">Tất cả</button>
+      <button class="chip" data-cat="Nguyên liệu" type="button">Nguyên liệu</button>
+      <button class="chip" data-cat="Vật tư" type="button">Vật tư</button>
+    </div>
+    <div id="list"></div>
+    <div class="foot">Bấm số lượng để nhập số mới · ⚠️ = sắp hết (dưới mức tối thiểu đã đặt)</div>
+  </main>
+  <button class="fab" id="addBtn" type="button">＋ Thêm món</button>
+</div>
+
+<dialog id="itemDlg">
+  <div class="panel">
+    <h2 id="dlgTitle">Thêm món</h2>
+    <label>Tên món</label>
+    <input id="dName" type="text" />
+    <label>Nhóm</label>
+    <select id="dCat">
+      <option>Nguyên liệu</option>
+      <option>Vật tư</option>
+    </select>
+    <label>Đơn vị (bao, lb, thùng…)</label>
+    <input id="dUnit" type="text" />
+    <label>Số lượng hiện có</label>
+    <input id="dQty" type="number" step="any" inputmode="decimal" />
+    <label>Mức tối thiểu — dưới mức này app báo sắp hết (để 0 = không báo)</label>
+    <input id="dMin" type="number" step="any" inputmode="decimal" />
+    <div class="rowbtns">
+      <button class="bigbtn ghost" id="dCancel" type="button">Huỷ</button>
+      <button class="bigbtn" id="dSave" type="button">Lưu</button>
+    </div>
+    <button class="bigbtn danger" id="dDelete" type="button" hidden>🗑 Xoá món này</button>
+    <div class="err" id="dErr"></div>
+  </div>
+</dialog>
+
+<div id="toast"></div>
+
+<script>
+(function () {
+  "use strict";
+  var ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imt4ZnZ4dHNvbmNwamxlb2l1cHdmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI3MzI2NzcsImV4cCI6MjEwODMwODY3N30.AlvMWiIxOjFzn7J9IIAG_5siqlyQU5nFARzQo8BFWpM";
+  var BASE = "https://kxfvxtsoncpjleoiupwf.supabase.co";
+  var KEY = "kho_session";
+  var session = null;
+  try { session = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { session = null; }
+  var items = [];
+  var curCat = "";
+  var editId = null;
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function fmtQty(n) { n = Number(n) || 0; return (Math.round(n * 100) / 100).toLocaleString("en-US"); }
+  function toast(msg) {
+    var t = $("toast"); t.textContent = msg; t.classList.add("show");
+    clearTimeout(t._h); t._h = setTimeout(function () { t.classList.remove("show"); }, 2200);
+  }
+  function refreshSession() {
+    if (!session || !session.refresh_token) return Promise.resolve(false);
+    return fetch(BASE + "/auth/v1/token?grant_type=refresh_token", {
+      method: "POST",
+      headers: { "apikey": ANON, "Content-Type": "application/json" },
+      body: JSON.stringify({ refresh_token: session.refresh_token })
+    }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+      .then(function (res) {
+        if (!res.ok || !res.d.access_token) return false;
+        session.access_token = res.d.access_token;
+        session.refresh_token = res.d.refresh_token;
+        localStorage.setItem(KEY, JSON.stringify(session));
+        return true;
+      }).catch(function () { return false; });
+  }
+  function api(path, opts) {
+    opts = opts || {};
+    var headers = { "apikey": ANON, "Authorization": "Bearer " + (session ? session.access_token : ANON), "Content-Type": "application/json" };
+    if (opts.headers) for (var k in opts.headers) headers[k] = opts.headers[k];
+    return fetch(BASE + path, { method: opts.method || "GET", headers: headers, body: opts.body || undefined })
+      .then(function (r) {
+        if (r.status === 401) {
+          return refreshSession().then(function (ok) {
+            if (!ok) throw new Error("auth");
+            return api(path, opts);
+          });
+        }
+        if (!r.ok) return r.text().then(function (t) { throw new Error(t || ("HTTP " + r.status)); });
+        return r.status === 204 ? null : r.json().catch(function () { return null; });
+      });
+  }
+  function show(view) {
+    $("loginView").hidden = view !== "login";
+    $("appView").hidden = view !== "app";
+  }
+  function doLogin() {
+    var email = $("fEmail").value.trim(), pass = $("fPass").value;
+    var err = $("loginErr"); err.textContent = "";
+    fetch(BASE + "/auth/v1/token?grant_type=password", {
+      method: "POST",
+      headers: { "apikey": ANON, "Content-Type": "application/json" },
+      body: JSON.stringify({ email: email, password: pass })
+    }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+      .then(function (res) {
+        if (!res.ok || !res.d.access_token) { err.textContent = "Đăng nhập chưa được — kiểm tra lại email/mật khẩu nhé."; return; }
+        session = { access_token: res.d.access_token, refresh_token: res.d.refresh_token, email: email };
+        localStorage.setItem(KEY, JSON.stringify(session));
+        enter();
+      }).catch(function () { err.textContent = "Không kết nối được — thử lại nhé."; });
+  }
+  function doLogout() {
+    session = null;
+    try { localStorage.removeItem(KEY); } catch (e) {}
+    show("login");
+  }
+  function isLow(it) { return Number(it.min_qty) > 0 && Number(it.qty) <= Number(it.min_qty); }
+  function isOut(it) { return Number(it.qty) <= 0; }
+  function ago(ts) {
+    if (!ts) return "";
+    var s = Math.max(0, (Date.now() - new Date(ts).getTime()) / 1000);
+    if (s < 90) return "vừa cập nhật";
+    if (s < 5400) return "cập nhật " + Math.round(s / 60) + " phút trước";
+    if (s < 129600) return "cập nhật " + Math.round(s / 3600) + " giờ trước";
+    return "cập nhật " + Math.round(s / 86400) + " ngày trước";
+  }
+  function render() {
+    var q = $("q").value.trim().toLowerCase();
+    var list = items.filter(function (it) {
+      if (curCat && it.category !== curCat) return false;
+      if (q && it.name.toLowerCase().indexOf(q) < 0) return false;
+      return true;
+    });
+    var low = items.filter(function (it) { return isLow(it); }).length;
+    $("sumLine").textContent = items.length + " món trong kho" + (low ? " · ⚠️ " + low + " món sắp hết" : "");
+    if (!list.length) { $("list").innerHTML = '<div class="empty">Chưa có món nào. Bấm “＋ Thêm món” để bắt đầu nhé.</div>'; return; }
+    $("list").innerHTML = list.map(function (it) {
+      var badge = isOut(it) ? '<span class="badge out">HẾT HÀNG</span>' : (isLow(it) ? '<span class="badge low">⚠️ SẮP HẾT</span>' : "");
+      return '<div class="card' + (isLow(it) || isOut(it) ? " low" : "") + '">' +
+        '<div class="info"><div class="name">' + esc(it.name) + badge + '</div>' +
+        '<div class="meta">' + esc(it.category) + (it.unit ? " · đơn vị: " + esc(it.unit) : "") + (Number(it.min_qty) > 0 ? " · tối thiểu " + fmtQty(it.min_qty) : "") + " · " + esc(ago(it.updated_at)) + '</div></div>' +
+        '<div class="stepper"><button data-act="minus" data-id="' + it.id + '" type="button">−</button>' +
+        '<div class="qty" data-act="qty" data-id="' + it.id + '">' + fmtQty(it.qty) + '<small>' + esc(it.unit || "") + '</small></div>' +
+        '<button data-act="plus" data-id="' + it.id + '" type="button">+</button></div>' +
+        '<button class="edit" data-act="edit" data-id="' + it.id + '" type="button">✏️</button>' +
+        '</div>';
+    }).join("");
+  }
+  function load() {
+    return api("/rest/v1/inventory_items?select=*&order=category.asc,name.asc")
+      .then(function (rows) { items = rows || []; render(); })
+      .catch(function (e) {
+        if (String(e.message) === "auth") { doLogout(); return; }
+        $("sumLine").textContent = "Không tải được dữ liệu — kéo lại trang thử nhé.";
+      });
+  }
+  function saveQty(it, newQty) {
+    newQty = Math.max(0, Math.round((Number(newQty) || 0) * 100) / 100);
+    var old = it.qty;
+    it.qty = newQty; it.updated_at = new Date().toISOString(); render();
+    api("/rest/v1/inventory_items?id=eq." + it.id, {
+      method: "PATCH",
+      headers: { "Prefer": "return=minimal" },
+      body: JSON.stringify({ qty: newQty, updated_at: new Date().toISOString() })
+    }).catch(function () { it.qty = old; render(); toast("Lưu chưa được — kiểm tra mạng rồi thử lại nhé"); });
+  }
+  function openDlg(it) {
+    editId = it ? it.id : null;
+    $("dlgTitle").textContent = it ? "Sửa món" : "Thêm món";
+    $("dName").value = it ? it.name : "";
+    $("dCat").value = it ? it.category : "Nguyên liệu";
+    $("dUnit").value = it ? it.unit : "";
+    $("dQty").value = it ? it.qty : 0;
+    $("dMin").value = it ? it.min_qty : 0;
+    $("dDelete").hidden = !it;
+    $("dErr").textContent = "";
+    $("itemDlg").showModal();
+  }
+  function saveDlg() {
+    var name = $("dName").value.trim();
+    if (!name) { $("dErr").textContent = "Chưa nhập tên món."; return; }
+    var body = {
+      name: name,
+      category: $("dCat").value,
+      unit: $("dUnit").value.trim(),
+      qty: Number($("dQty").value) || 0,
+      min_qty: Number($("dMin").value) || 0,
+      updated_at: new Date().toISOString()
+    };
+    var p = editId
+      ? api("/rest/v1/inventory_items?id=eq." + editId, { method: "PATCH", headers: { "Prefer": "return=minimal" }, body: JSON.stringify(body) })
+      : api("/rest/v1/inventory_items", { method: "POST", headers: { "Prefer": "return=minimal" }, body: JSON.stringify(body) });
+    p.then(function () { $("itemDlg").close(); toast("Đã lưu ✅"); load(); })
+     .catch(function () { $("dErr").textContent = "Lưu chưa được — thử lại nhé."; });
+  }
+  function deleteItem() {
+    if (!editId) return;
+    if (!confirm("Xoá món này khỏi kho?")) return;
+    api("/rest/v1/inventory_items?id=eq." + editId, { method: "DELETE" })
+      .then(function () { $("itemDlg").close(); toast("Đã xoá"); load(); })
+      .catch(function () { $("dErr").textContent = "Xoá chưa được — thử lại nhé."; });
+  }
+  function enter() { show("app"); load(); }
+
+  $("loginBtn").addEventListener("click", doLogin);
+  $("fPass").addEventListener("keydown", function (e) { if (e.key === "Enter") doLogin(); });
+  $("logoutBtn").addEventListener("click", doLogout);
+  $("q").addEventListener("input", render);
+  Array.prototype.forEach.call(document.querySelectorAll(".chip"), function (c) {
+    c.addEventListener("click", function () {
+      curCat = c.getAttribute("data-cat") || "";
+      Array.prototype.forEach.call(document.querySelectorAll(".chip"), function (x) { x.classList.toggle("on", x === c); });
+      render();
+    });
+  });
+  $("list").addEventListener("click", function (e) {
+    var el = e.target.closest("[data-act]");
+    if (!el) return;
+    var id = Number(el.getAttribute("data-id"));
+    var it = items.filter(function (x) { return x.id === id; })[0];
+    if (!it) return;
+    var act = el.getAttribute("data-act");
+    if (act === "plus") saveQty(it, Number(it.qty) + 1);
+    else if (act === "minus") saveQty(it, Number(it.qty) - 1);
+    else if (act === "edit") openDlg(it);
+    else if (act === "qty") {
+      var v = prompt("Số lượng mới cho “" + it.name + "” (" + (it.unit || "đơn vị") + "):", String(it.qty));
+      if (v !== null && v !== "" && !isNaN(Number(v))) saveQty(it, Number(v));
+    }
+  });
+  $("addBtn").addEventListener("click", function () { openDlg(null); });
+  $("dCancel").addEventListener("click", function () { $("itemDlg").close(); });
+  $("dSave").addEventListener("click", saveDlg);
+  $("dDelete").addEventListener("click", deleteItem);
+
+  if (session && session.access_token) enter(); else show("login");
+})();
+</script>
+<script>
+/* Tu dong cap nhat ban moi (Chris 2026-10-26) */
+window.__BUILD__ = "20261217-1325";
+(function () {
+  var KEY = "build-reloaded-for";
+  function check() {
+    fetch("/tuyen-giao/version.json?t=" + Date.now(), { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        if (!j || !j.build) return;
+        if (j.build === window.__BUILD__) {
+          try { sessionStorage.removeItem(KEY); } catch (e) {}
+          return;
+        }
+        try {
+          if (sessionStorage.getItem(KEY) === j.build) return;
+          sessionStorage.setItem(KEY, j.build);
+        } catch (e) {}
+        location.reload();
+      })
+      .catch(function () {});
+  }
+  check();
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden) check();
+  });
+  setInterval(check, 300000);
+})();
+</script>
+</body>
+</html>
