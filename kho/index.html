@@ -110,6 +110,7 @@
   <button class="langbtn" data-lang="es" type="button"><span class="fl">🇪🇸</span> Español</button>
   <button class="langbtn" data-lang="vi" type="button"><span class="fl">🇻🇳</span> Tiếng Việt</button>
   <button class="langbtn" id="shareBtnLang" type="button" style="margin-top:18px;background:#fdf3e3">📤 Share app · Compartir · Chia sẻ app</button>
+  <button class="langbtn" id="notifyBtnLang" type="button" style="background:#fdf3e3">🔔 Bật thông báo · Enable notifications · Activar notificaciones</button>
 </div>
 
 <div id="loginView" hidden>
@@ -249,9 +250,9 @@
   var dlgPhotoFile = null, dlgPhotoRemove = false;
 
   var T = {
-    vi: { loginTitle: "📦 Đăng nhập app Kho", password: "Mật khẩu", login: "Đăng nhập", loginErr: "Đăng nhập chưa được — kiểm tra lại email/mật khẩu nhé.", connErr: "Không kết nối được — thử lại nhé.", logout: "Đăng xuất", appTitle: "📦 Kho nguyên liệu & vật tư", loading: "Đang tải…", search: "🔎 Tìm món…", all: "Tất cả", ing: "Nguyên liệu", sup: "Vật tư", foot: "Bấm số lượng để nhập số mới · ⚠️ = sắp hết (dưới mức tối thiểu đã đặt)", sum: "{n} món trong kho", sumLow: " · ⚠️ {n} món sắp hết", out: "HẾT HÀNG", low: "⚠️ SẮP HẾT", unit: "đơn vị: ", min: "tối thiểu ", empty: "Chưa có món nào. Bấm “＋ Thêm món” để bắt đầu nhé.", add: "＋ Thêm món", justNow: "vừa cập nhật", minAgo: "cập nhật {n} phút trước", hrAgo: "cập nhật {n} giờ trước", dayAgo: "cập nhật {n} ngày trước", qtyPrompt: "Số lượng mới cho “{name}” ({unit}):", unitWord: "đơn vị", saveFail: "Lưu chưa được — kiểm tra mạng rồi thử lại nhé", saved: "Đã lưu ✅", deleted: "Đã xoá", loadFail: "Không tải được dữ liệu — kéo lại trang thử nhé.", addTitle: "Thêm món", editTitle: "Sửa món", fName: "Tên món", fCat: "Nhóm", fUnit: "Đơn vị (bao, lb, thùng…)", fQty: "Số lượng hiện có", fMin: "Mức tối thiểu — dưới mức này app báo sắp hết (để 0 = không báo)", cancel: "Huỷ", save: "Lưu", del: "🗑 Xoá món này", nameReq: "Chưa nhập tên món.", saveErr: "Lưu chưa được — thử lại nhé.", delErr: "Xoá chưa được — thử lại nhé.", confirmDel: "Xoá món này khỏi kho?", regTitle: "📦 Đăng ký tài khoản", fYourName: "Tên của bạn", confirmPass: "Nhập lại mật khẩu", register: "Đăng ký", toReg: "Chưa có tài khoản? Đăng ký", toLogin: "Đã có tài khoản? Đăng nhập", passMismatch: "Mật khẩu nhập lại chưa khớp.", passShort: "Mật khẩu phải có ít nhất 6 ký tự.", nameShort: "Chưa nhập tên của bạn.", regErr: "Đăng ký chưa được — email này có thể đã có tài khoản, thử đăng nhập nhé.", regOk: "Đăng ký xong ✅ Giờ đăng nhập để vào app nhé.", histTitle: "📋 Lịch sử nhập / xuất kho", backToStock: "← Kho", histLoading: "Đang tải…", histEmpty: "Chưa có lần nhập/xuất nào.", histFail: "Không tải được lịch sử.", tookOut: "lấy ra", stockedIn: "nhập vào", remain: "còn", photo: "Hình món", pickPhoto: "📷 Chọn hình", removePhoto: "Xoá hình", addGroup: "＋ Nhóm", grpTitle: "Quản lý nhóm", grpName: "Tên nhóm mới", grpAdd: "Thêm", grpExists: "Nhóm này đã có rồi.", grpInUse: "Nhóm đang có món nên chưa xoá được.", grpDelConfirm: "Xoá nhóm này?", close: "Đóng", uploading: "Đang tải hình lên…", photoFail: "Tải hình chưa được — thử lại nhé", shareCopied: "Đã copy link app ✅", shareText: "App Kho — CRANE ENTERPRISE INC" },
-    en: { loginTitle: "📦 Sign in to Inventory", password: "Password", login: "Sign in", loginErr: "Sign-in failed — please check your email/password.", connErr: "Can't connect — please try again.", logout: "Log out", appTitle: "📦 Inventory — Ingredients & Supplies", loading: "Loading…", search: "🔎 Search items…", all: "All", ing: "Ingredients", sup: "Supplies", foot: "Tap the quantity to type a new number · ⚠️ = running low (below the minimum you set)", sum: "{n} items in inventory", sumLow: " · ⚠️ {n} running low", out: "OUT OF STOCK", low: "⚠️ LOW", unit: "unit: ", min: "min ", empty: "No items yet. Tap “＋ Add item” to start.", add: "＋ Add item", justNow: "just updated", minAgo: "updated {n} min ago", hrAgo: "updated {n} hr ago", dayAgo: "updated {n} days ago", qtyPrompt: "New quantity for “{name}” ({unit}):", unitWord: "unit", saveFail: "Couldn't save — check your connection and try again", saved: "Saved ✅", deleted: "Deleted", loadFail: "Couldn't load data — try reloading the page.", addTitle: "Add item", editTitle: "Edit item", fName: "Item name", fCat: "Category", fUnit: "Unit (bag, lb, case…)", fQty: "Quantity on hand", fMin: "Minimum level — the app warns when stock falls below this (0 = no warning)", cancel: "Cancel", save: "Save", del: "🗑 Delete this item", nameReq: "Please enter an item name.", saveErr: "Couldn't save — please try again.", delErr: "Couldn't delete — please try again.", confirmDel: "Delete this item from inventory?", regTitle: "📦 Create an account", fYourName: "Your name", confirmPass: "Confirm password", register: "Sign up", toReg: "No account yet? Sign up", toLogin: "Already have an account? Sign in", passMismatch: "The passwords don't match.", passShort: "Password must be at least 6 characters.", nameShort: "Please enter your name.", regErr: "Couldn't sign up — this email may already have an account, try signing in.", regOk: "Account created ✅ Now sign in to open the app.", histTitle: "📋 Stock in / out history", backToStock: "← Stock", histLoading: "Loading…", histEmpty: "No stock movements yet.", histFail: "Couldn't load history.", tookOut: "took out", stockedIn: "stocked in", remain: "left", photo: "Item photo", pickPhoto: "📷 Choose photo", removePhoto: "Remove photo", addGroup: "＋ Group", grpTitle: "Manage groups", grpName: "New group name", grpAdd: "Add", grpExists: "That group already exists.", grpInUse: "This group still has items — can't delete it yet.", grpDelConfirm: "Delete this group?", close: "Close", uploading: "Uploading photo…", photoFail: "Photo upload failed — please try again", shareCopied: "App link copied ✅", shareText: "Inventory App — CRANE ENTERPRISE INC" },
-    es: { loginTitle: "📦 Iniciar sesión en Inventario", password: "Contraseña", login: "Iniciar sesión", loginErr: "No se pudo iniciar sesión — revisa tu correo/contraseña.", connErr: "Sin conexión — inténtalo de nuevo.", logout: "Salir", appTitle: "📦 Inventario — Ingredientes y Suministros", loading: "Cargando…", search: "🔎 Buscar artículos…", all: "Todos", ing: "Ingredientes", sup: "Suministros", foot: "Toca la cantidad para escribir un número nuevo · ⚠️ = por agotarse (debajo del mínimo)", sum: "{n} artículos en inventario", sumLow: " · ⚠️ {n} por agotarse", out: "AGOTADO", low: "⚠️ POR AGOTARSE", unit: "unidad: ", min: "mínimo ", empty: "Aún no hay artículos. Toca “＋ Agregar” para empezar.", add: "＋ Agregar", justNow: "actualizado ahora", minAgo: "actualizado hace {n} min", hrAgo: "actualizado hace {n} h", dayAgo: "actualizado hace {n} días", qtyPrompt: "Nueva cantidad para “{name}” ({unit}):", unitWord: "unidad", saveFail: "No se pudo guardar — revisa tu conexión e inténtalo de nuevo", saved: "Guardado ✅", deleted: "Eliminado", loadFail: "No se pudieron cargar los datos — recarga la página.", addTitle: "Agregar artículo", editTitle: "Editar artículo", fName: "Nombre del artículo", fCat: "Categoría", fUnit: "Unidad (bolsa, lb, caja…)", fQty: "Cantidad actual", fMin: "Nivel mínimo — la app avisa cuando baja de este nivel (0 = sin aviso)", cancel: "Cancelar", save: "Guardar", del: "🗑 Eliminar artículo", nameReq: "Escribe el nombre del artículo.", saveErr: "No se pudo guardar — inténtalo de nuevo.", delErr: "No se pudo eliminar — inténtalo de nuevo.", confirmDel: "¿Eliminar este artículo del inventario?", regTitle: "📦 Crear una cuenta", fYourName: "Tu nombre", confirmPass: "Confirmar contraseña", register: "Registrarse", toReg: "¿No tienes cuenta? Regístrate", toLogin: "¿Ya tienes cuenta? Inicia sesión", passMismatch: "Las contraseñas no coinciden.", passShort: "La contraseña debe tener al menos 6 caracteres.", nameShort: "Escribe tu nombre.", regErr: "No se pudo registrar — este correo puede ya tener una cuenta, intenta iniciar sesión.", regOk: "Cuenta creada ✅ Ahora inicia sesión para abrir la app.", histTitle: "📋 Historial de entradas / salidas", backToStock: "← Inventario", histLoading: "Cargando…", histEmpty: "Aún no hay movimientos.", histFail: "No se pudo cargar el historial.", tookOut: "sacó", stockedIn: "ingresó", remain: "quedan", photo: "Foto del artículo", pickPhoto: "📷 Elegir foto", removePhoto: "Quitar foto", addGroup: "＋ Grupo", grpTitle: "Administrar grupos", grpName: "Nombre del grupo nuevo", grpAdd: "Agregar", grpExists: "Ese grupo ya existe.", grpInUse: "Este grupo aún tiene artículos — no se puede eliminar.", grpDelConfirm: "¿Eliminar este grupo?", close: "Cerrar", uploading: "Subiendo foto…", photoFail: "La foto no se subió — inténtalo de nuevo", shareCopied: "Enlace copiado ✅", shareText: "App de Inventario — CRANE ENTERPRISE INC" }
+    vi: { loginTitle: "📦 Đăng nhập app Kho", password: "Mật khẩu", login: "Đăng nhập", loginErr: "Đăng nhập chưa được — kiểm tra lại email/mật khẩu nhé.", connErr: "Không kết nối được — thử lại nhé.", logout: "Đăng xuất", appTitle: "📦 Kho nguyên liệu & vật tư", loading: "Đang tải…", search: "🔎 Tìm món…", all: "Tất cả", ing: "Nguyên liệu", sup: "Vật tư", foot: "Bấm số lượng để nhập số mới · ⚠️ = sắp hết (dưới mức tối thiểu đã đặt)", sum: "{n} món trong kho", sumLow: " · ⚠️ {n} món sắp hết", out: "HẾT HÀNG", low: "⚠️ SẮP HẾT", unit: "đơn vị: ", min: "tối thiểu ", empty: "Chưa có món nào. Bấm “＋ Thêm món” để bắt đầu nhé.", add: "＋ Thêm món", justNow: "vừa cập nhật", minAgo: "cập nhật {n} phút trước", hrAgo: "cập nhật {n} giờ trước", dayAgo: "cập nhật {n} ngày trước", qtyPrompt: "Số lượng mới cho “{name}” ({unit}):", unitWord: "đơn vị", saveFail: "Lưu chưa được — kiểm tra mạng rồi thử lại nhé", saved: "Đã lưu ✅", deleted: "Đã xoá", loadFail: "Không tải được dữ liệu — kéo lại trang thử nhé.", addTitle: "Thêm món", editTitle: "Sửa món", fName: "Tên món", fCat: "Nhóm", fUnit: "Đơn vị (bao, lb, thùng…)", fQty: "Số lượng hiện có", fMin: "Mức tối thiểu — dưới mức này app báo sắp hết (để 0 = không báo)", cancel: "Huỷ", save: "Lưu", del: "🗑 Xoá món này", nameReq: "Chưa nhập tên món.", saveErr: "Lưu chưa được — thử lại nhé.", delErr: "Xoá chưa được — thử lại nhé.", confirmDel: "Xoá món này khỏi kho?", regTitle: "📦 Đăng ký tài khoản", fYourName: "Tên của bạn", confirmPass: "Nhập lại mật khẩu", register: "Đăng ký", toReg: "Chưa có tài khoản? Đăng ký", toLogin: "Đã có tài khoản? Đăng nhập", passMismatch: "Mật khẩu nhập lại chưa khớp.", passShort: "Mật khẩu phải có ít nhất 6 ký tự.", nameShort: "Chưa nhập tên của bạn.", regErr: "Đăng ký chưa được — email này có thể đã có tài khoản, thử đăng nhập nhé.", regOk: "Đăng ký xong ✅ Giờ đăng nhập để vào app nhé.", histTitle: "📋 Lịch sử nhập / xuất kho", backToStock: "← Kho", histLoading: "Đang tải…", histEmpty: "Chưa có lần nhập/xuất nào.", histFail: "Không tải được lịch sử.", tookOut: "lấy ra", stockedIn: "nhập vào", remain: "còn", photo: "Hình món", pickPhoto: "📷 Chọn hình", removePhoto: "Xoá hình", addGroup: "＋ Nhóm", grpTitle: "Quản lý nhóm", grpName: "Tên nhóm mới", grpAdd: "Thêm", grpExists: "Nhóm này đã có rồi.", grpInUse: "Nhóm đang có món nên chưa xoá được.", grpDelConfirm: "Xoá nhóm này?", close: "Đóng", uploading: "Đang tải hình lên…", photoFail: "Tải hình chưa được — thử lại nhé", shareCopied: "Đã copy link app ✅", shareText: "App Kho — CRANE ENTERPRISE INC", notifyOn: "Đã bật thông báo cho máy này ✅ Từ nay ai nhập hay lấy hàng, máy này sẽ pop thông báo ngay.", notifyDenied: "Chưa được cho phép thông báo. Vào Cài đặt > Thông báo, bật cho app rồi thử lại nhé.", notifyIos: "Trên iPhone, muốn nhận thông báo phải thêm app vào Màn hình chính trước:\n1. Bấm nút Chia sẻ ở thanh Safari\n2. Chọn 'Thêm vào Màn hình chính'\n3. Mở app từ biểu tượng ngoài màn hình chính\n4. Bấm lại nút 🔔 Bật thông báo và chọn Cho phép", notifyFail: "Chưa bật được thông báo — thử lại nhé" },
+    en: { loginTitle: "📦 Sign in to Inventory", password: "Password", login: "Sign in", loginErr: "Sign-in failed — please check your email/password.", connErr: "Can't connect — please try again.", logout: "Log out", appTitle: "📦 Inventory — Ingredients & Supplies", loading: "Loading…", search: "🔎 Search items…", all: "All", ing: "Ingredients", sup: "Supplies", foot: "Tap the quantity to type a new number · ⚠️ = running low (below the minimum you set)", sum: "{n} items in inventory", sumLow: " · ⚠️ {n} running low", out: "OUT OF STOCK", low: "⚠️ LOW", unit: "unit: ", min: "min ", empty: "No items yet. Tap “＋ Add item” to start.", add: "＋ Add item", justNow: "just updated", minAgo: "updated {n} min ago", hrAgo: "updated {n} hr ago", dayAgo: "updated {n} days ago", qtyPrompt: "New quantity for “{name}” ({unit}):", unitWord: "unit", saveFail: "Couldn't save — check your connection and try again", saved: "Saved ✅", deleted: "Deleted", loadFail: "Couldn't load data — try reloading the page.", addTitle: "Add item", editTitle: "Edit item", fName: "Item name", fCat: "Category", fUnit: "Unit (bag, lb, case…)", fQty: "Quantity on hand", fMin: "Minimum level — the app warns when stock falls below this (0 = no warning)", cancel: "Cancel", save: "Save", del: "🗑 Delete this item", nameReq: "Please enter an item name.", saveErr: "Couldn't save — please try again.", delErr: "Couldn't delete — please try again.", confirmDel: "Delete this item from inventory?", regTitle: "📦 Create an account", fYourName: "Your name", confirmPass: "Confirm password", register: "Sign up", toReg: "No account yet? Sign up", toLogin: "Already have an account? Sign in", passMismatch: "The passwords don't match.", passShort: "Password must be at least 6 characters.", nameShort: "Please enter your name.", regErr: "Couldn't sign up — this email may already have an account, try signing in.", regOk: "Account created ✅ Now sign in to open the app.", histTitle: "📋 Stock in / out history", backToStock: "← Stock", histLoading: "Loading…", histEmpty: "No stock movements yet.", histFail: "Couldn't load history.", tookOut: "took out", stockedIn: "stocked in", remain: "left", photo: "Item photo", pickPhoto: "📷 Choose photo", removePhoto: "Remove photo", addGroup: "＋ Group", grpTitle: "Manage groups", grpName: "New group name", grpAdd: "Add", grpExists: "That group already exists.", grpInUse: "This group still has items — can't delete it yet.", grpDelConfirm: "Delete this group?", close: "Close", uploading: "Uploading photo…", photoFail: "Photo upload failed — please try again", shareCopied: "App link copied ✅", shareText: "Inventory App — CRANE ENTERPRISE INC", notifyOn: "Notifications are ON for this device ✅ From now on, any stock in/out will pop up here right away.", notifyDenied: "Notifications aren't allowed yet. Open Settings > Notifications, turn them on for this app, then try again.", notifyIos: "On iPhone, notifications need the app on your Home Screen first:\n1. Tap the Share button in Safari\n2. Choose 'Add to Home Screen'\n3. Open the app from the Home Screen icon\n4. Tap the 🔔 Enable notifications button again and choose Allow", notifyFail: "Couldn't turn on notifications — please try again" },
+    es: { loginTitle: "📦 Iniciar sesión en Inventario", password: "Contraseña", login: "Iniciar sesión", loginErr: "No se pudo iniciar sesión — revisa tu correo/contraseña.", connErr: "Sin conexión — inténtalo de nuevo.", logout: "Salir", appTitle: "📦 Inventario — Ingredientes y Suministros", loading: "Cargando…", search: "🔎 Buscar artículos…", all: "Todos", ing: "Ingredientes", sup: "Suministros", foot: "Toca la cantidad para escribir un número nuevo · ⚠️ = por agotarse (debajo del mínimo)", sum: "{n} artículos en inventario", sumLow: " · ⚠️ {n} por agotarse", out: "AGOTADO", low: "⚠️ POR AGOTARSE", unit: "unidad: ", min: "mínimo ", empty: "Aún no hay artículos. Toca “＋ Agregar” para empezar.", add: "＋ Agregar", justNow: "actualizado ahora", minAgo: "actualizado hace {n} min", hrAgo: "actualizado hace {n} h", dayAgo: "actualizado hace {n} días", qtyPrompt: "Nueva cantidad para “{name}” ({unit}):", unitWord: "unidad", saveFail: "No se pudo guardar — revisa tu conexión e inténtalo de nuevo", saved: "Guardado ✅", deleted: "Eliminado", loadFail: "No se pudieron cargar los datos — recarga la página.", addTitle: "Agregar artículo", editTitle: "Editar artículo", fName: "Nombre del artículo", fCat: "Categoría", fUnit: "Unidad (bolsa, lb, caja…)", fQty: "Cantidad actual", fMin: "Nivel mínimo — la app avisa cuando baja de este nivel (0 = sin aviso)", cancel: "Cancelar", save: "Guardar", del: "🗑 Eliminar artículo", nameReq: "Escribe el nombre del artículo.", saveErr: "No se pudo guardar — inténtalo de nuevo.", delErr: "No se pudo eliminar — inténtalo de nuevo.", confirmDel: "¿Eliminar este artículo del inventario?", regTitle: "📦 Crear una cuenta", fYourName: "Tu nombre", confirmPass: "Confirmar contraseña", register: "Registrarse", toReg: "¿No tienes cuenta? Regístrate", toLogin: "¿Ya tienes cuenta? Inicia sesión", passMismatch: "Las contraseñas no coinciden.", passShort: "La contraseña debe tener al menos 6 caracteres.", nameShort: "Escribe tu nombre.", regErr: "No se pudo registrar — este correo puede ya tener una cuenta, intenta iniciar sesión.", regOk: "Cuenta creada ✅ Ahora inicia sesión para abrir la app.", histTitle: "📋 Historial de entradas / salidas", backToStock: "← Inventario", histLoading: "Cargando…", histEmpty: "Aún no hay movimientos.", histFail: "No se pudo cargar el historial.", tookOut: "sacó", stockedIn: "ingresó", remain: "quedan", photo: "Foto del artículo", pickPhoto: "📷 Elegir foto", removePhoto: "Quitar foto", addGroup: "＋ Grupo", grpTitle: "Administrar grupos", grpName: "Nombre del grupo nuevo", grpAdd: "Agregar", grpExists: "Ese grupo ya existe.", grpInUse: "Este grupo aún tiene artículos — no se puede eliminar.", grpDelConfirm: "¿Eliminar este grupo?", close: "Cerrar", uploading: "Subiendo foto…", photoFail: "La foto no se subió — inténtalo de nuevo", shareCopied: "Enlace copiado ✅", shareText: "App de Inventario — CRANE ENTERPRISE INC", notifyOn: "Notificaciones activadas en este dispositivo ✅ Desde ahora, cada ingreso o salida de mercancía aparecerá aquí al instante.", notifyDenied: "Aún no se permiten las notificaciones. Abre Ajustes > Notificaciones, actívalas para esta app e inténtalo de nuevo.", notifyIos: "En iPhone, las notificaciones necesitan la app en la pantalla de inicio:\n1. Toca el botón Compartir en Safari\n2. Elige 'Agregar a pantalla de inicio'\n3. Abre la app desde el ícono de la pantalla de inicio\n4. Toca de nuevo el botón 🔔 y elige Permitir", notifyFail: "No se pudieron activar las notificaciones — inténtalo de nuevo" }
   };
   function t(k, vars) {
     var s = (T[lang] && T[lang][k]) || T.vi[k] || k;
@@ -351,7 +352,8 @@
   }
   function afterLang() {
     applyLang();
-    if (session && session.access_token) { show("app"); load(); }
+  refreshNotifyBtn();
+    if (session && session.access_token) { show("app"); flushPendingSub(); load(); }
     else show("login");
   }
   function doLogin() {
@@ -367,7 +369,7 @@
         var nm = (res.d.user && res.d.user.user_metadata && res.d.user.user_metadata.name) || "";
         session = { access_token: res.d.access_token, refresh_token: res.d.refresh_token, email: email, name: nm };
         localStorage.setItem(KEY, JSON.stringify(session));
-        show("app"); load();
+        show("app"); flushPendingSub(); load();
       }).catch(function () { err.textContent = t("connErr"); });
   }
   function doRegister() {
@@ -386,7 +388,7 @@
         if (res.d && res.d.access_token) {
           session = { access_token: res.d.access_token, refresh_token: res.d.refresh_token, email: email, name: name };
           localStorage.setItem(KEY, JSON.stringify(session));
-          show("app"); load();
+          show("app"); flushPendingSub(); load();
           return;
         }
         if (res.d && (res.d.id || (res.d.user && res.d.user.id))) {
@@ -658,6 +660,79 @@
   }
   $("shareBtn").addEventListener("click", shareApp);
   $("shareBtnLang").addEventListener("click", shareApp);
+
+  var VAPID_PUBLIC = "BDbtCvknmDPz4iGTULx6PWeF_Yy3wQEuAOAfrjwwVGfkymI5N4oKdsxKcC4R9Vu1tdbwZ4Qb2TMEvFnYH5ZDeFM";
+  function urlB64ToUint8Array(base64String) {
+    var padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+    var base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+    var raw = window.atob(base64);
+    var out = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+    return out;
+  }
+  function saveKhoSub(sub) {
+    var json = sub.toJSON();
+    var rec = { endpoint: sub.endpoint, p256dh: json.keys.p256dh, auth: json.keys.auth, email: who() };
+    if (!session) {
+      try { localStorage.setItem("kho_pending_sub", JSON.stringify(rec)); } catch (e) {}
+      return Promise.resolve();
+    }
+    return fetch(BASE + "/rest/v1/kho_push_subs?on_conflict=endpoint", {
+      method: "POST",
+      headers: { "apikey": ANON, "Authorization": "Bearer " + session.access_token, "Content-Type": "application/json", "Prefer": "resolution=merge-duplicates" },
+      body: JSON.stringify(rec)
+    }).then(function (r) { if (!r.ok) throw new Error("save-sub"); });
+  }
+  function flushPendingSub() {
+    var raw = null;
+    try { raw = localStorage.getItem("kho_pending_sub"); } catch (e) {}
+    if (!raw || !session) return;
+    var rec = JSON.parse(raw);
+    fetch(BASE + "/rest/v1/kho_push_subs?on_conflict=endpoint", {
+      method: "POST",
+      headers: { "apikey": ANON, "Authorization": "Bearer " + session.access_token, "Content-Type": "application/json", "Prefer": "resolution=merge-duplicates" },
+      body: JSON.stringify({ endpoint: rec.endpoint, p256dh: rec.p256dh, auth: rec.auth, email: who() })
+    }).then(function (r) { if (r.ok) { try { localStorage.removeItem("kho_pending_sub"); } catch (e) {} } }).catch(function () {});
+  }
+  function markNotifyOn() {
+    $("notifyBtnLang").innerHTML = "🔔 Đã bật ✅ · On · Activado";
+  }
+  function refreshNotifyBtn() {
+    if (!("Notification" in window) || Notification.permission !== "granted") return;
+    if (!("serviceWorker" in navigator)) return;
+    navigator.serviceWorker.getRegistration("/tuyen-giao/").then(function (reg) {
+      if (!reg) return;
+      reg.pushManager.getSubscription().then(function (sub) { if (sub) markNotifyOn(); }).catch(function () {});
+    }).catch(function () {});
+  }
+  function enableNotifications() {
+    var supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+    if (!supported) {
+      var isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      var standalone = window.navigator.standalone === true || window.matchMedia("(display-mode: standalone)").matches;
+      if (isIOS && !standalone) { alert(t("notifyIos")); return; }
+      alert(t("notifyFail"));
+      return;
+    }
+    Notification.requestPermission().then(function (perm) {
+      if (perm !== "granted") { alert(t("notifyDenied")); return null; }
+      return navigator.serviceWorker.register("/tuyen-giao/sw.js").then(function () {
+        return navigator.serviceWorker.ready;
+      }).then(function (reg) {
+        return reg.pushManager.getSubscription().then(function (existing) {
+          if (existing) return existing;
+          return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToUint8Array(VAPID_PUBLIC) });
+        });
+      }).then(function (sub) {
+        if (!sub) return null;
+        return saveKhoSub(sub).then(function () {
+          markNotifyOn();
+          alert(t("notifyOn"));
+        });
+      });
+    }).catch(function () { alert(t("notifyFail")); });
+  }
+  $("notifyBtnLang").addEventListener("click", enableNotifications);
   $("langBtn").addEventListener("click", function () { show("lang"); });
   $("histBtn").addEventListener("click", openHist);
   $("histBackBtn").addEventListener("click", function () { show("app"); });
@@ -724,7 +799,7 @@
 </script>
 <script>
 /* Tu dong cap nhat ban moi (Chris 2026-10-26) */
-window.__BUILD__ = "20261217-1405";
+window.__BUILD__ = "20261217-1412";
 (function () {
   var KEY = "build-reloaded-for";
   function check() {
