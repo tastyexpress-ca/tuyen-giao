@@ -160,6 +160,7 @@
   <button class="homebtn" id="homeStock" type="button">📋 Bảng tồn kho</button>
   <button class="homebtn" id="homeHist" type="button">🕘 Lịch sử lấy và nhập hàng</button>
   <button id="homeLangBtn" type="button">🌐 Đổi ngôn ngữ · Change language · Cambiar idioma</button>
+  <button id="homeLogoutBtn" type="button" class="hbtn" style="margin-top:14px" hidden>Đăng xuất</button>
 </div>
 
 <div id="loginView" hidden>
@@ -400,6 +401,7 @@
     $("menuBtnIn").textContent = t("backMenu");
     $("logoutBtnIn").textContent = t("logout");
     $("logoutBtn").textContent = t("logout");
+    $("homeLogoutBtn").textContent = t("logout");
     $("q").placeholder = t("search");
     $("footHint").textContent = t("foot");
     $("addBtn").textContent = t("add");
@@ -472,6 +474,7 @@
   function show(view) {
     $("langView").hidden = view !== "lang";
     $("homeView").hidden = view !== "home";
+    if (view === "home") $("homeLogoutBtn").hidden = !(session && session.access_token);
     $("loginView").hidden = view !== "login";
     $("outView").hidden = view !== "out";
     $("inView").hidden = view !== "in";
@@ -782,9 +785,11 @@
   }
   function doLogout() {
     session = null;
+    pendingMode = null;
     try { localStorage.removeItem(KEY); } catch (e) {}
+    try { sessionStorage.removeItem("kho_pin_ok"); } catch (e) {}
     $("regPanel").hidden = true; $("loginPanel").hidden = false;
-    show("home");
+    show("login");
   }
   function isLow(it) { return Number(it.min_qty) > 0 && Number(it.qty) <= Number(it.min_qty); }
   function isOut(it) { return Number(it.qty) <= 0; }
@@ -1227,6 +1232,7 @@
   $("loginBtn").addEventListener("click", doLogin);
   $("fPass").addEventListener("keydown", function (e) { if (e.key === "Enter") doLogin(); });
   $("logoutBtn").addEventListener("click", doLogout);
+  $("homeLogoutBtn").addEventListener("click", doLogout);
   $("q").addEventListener("input", render);
   $("chips").addEventListener("click", function (e) {
     var c = e.target.closest("[data-cat]");
@@ -1283,7 +1289,7 @@
 </script>
 <script>
 /* Tu dong cap nhat ban moi (Chris 2026-10-26) */
-window.__BUILD__ = "20261217-1715";
+window.__BUILD__ = "20261217-1722";
 (function () {
   var KEY = "build-reloaded-for";
   function check() {
