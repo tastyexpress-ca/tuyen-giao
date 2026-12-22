@@ -706,6 +706,24 @@
         font-weight: 800;
         line-height: 1.25;
       }
+      /* Phone heading row: number + tap-to-call button beside it
+         (Chris 2026-12-22). */
+      .phone-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+      .btn-call {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        background: #1d9e4b;
+        color: #fff;
+        border-radius: 999px;
+        padding: 7px 15px;
+        font-size: 15px;
+        font-weight: 800;
+        text-decoration: none;
+        white-space: nowrap;
+        box-shadow: 0 2px 6px rgba(29, 158, 75, 0.35);
+      }
+      .btn-call:active { background: #157a39; }
       /* Driver stop card: when the phone number becomes the heading,
          the old label/name line drops to this smaller sub-line. */
       .stop-sub {
@@ -4010,7 +4028,17 @@
             /* Phone number is the card's main heading; the old heading
                text (label + customer name) drops to a smaller sub-line
                under it. The phone appears only here, at the top. */
-            title.appendChild(el("div", "customer", stop.phone));
+            var phoneRow = el("div", "phone-row");
+            phoneRow.appendChild(el("div", "customer", stop.phone));
+            var callDigits = String(stop.phone).replace(/[^0-9]/g, "");
+            if (callDigits.length === 10) callDigits = "1" + callDigits;
+            if (callDigits.length >= 11) {
+              var callBtn = el("a", "btn-call", "📞 GỌI");
+              callBtn.href = "tel:+" + callDigits;
+              callBtn.setAttribute("aria-label", "Gọi " + stop.phone);
+              phoneRow.appendChild(callBtn);
+            }
+            title.appendChild(phoneRow);
             title.appendChild(el("div", "stop-sub", stopTitle(stop)));
           } else {
             title.appendChild(el("div", "customer", stopTitle(stop)));
@@ -8917,7 +8945,7 @@
    quay lai app / moi 5 phut, trang tu kiem tra version.json tren
    server — neu server co ban moi hon ban dang chay thi tu load
    lai 1 lan. Dien thoai khong con giu ban cu. */
-window.__BUILD__ = "20261221-1225";
+window.__BUILD__ = "20261222-0948";
 (function () {
   var KEY = "build-reloaded-for";
   function check() {
