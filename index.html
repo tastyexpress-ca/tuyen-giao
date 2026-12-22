@@ -2252,14 +2252,6 @@
             </span>
             <span class="section-arrow" aria-hidden="true">→</span>
           </button>
-          <button type="button" class="section-card" id="openShipBtn">
-            <span class="section-icon" aria-hidden="true">📦</span>
-            <span>
-              <span class="section-title">Think's Kitchen Shipping</span>
-              <span class="section-sub">Đơn gửi đi xa theo ngày</span>
-            </span>
-            <span class="section-arrow" aria-hidden="true">→</span>
-          </button>
           <button type="button" class="section-card" id="openCustomersBtn">
             <span class="section-icon" aria-hidden="true">👥</span>
             <span>
@@ -7789,10 +7781,6 @@
           renderKitchenList();
           showView(kitchenListView);
         });
-        document.getElementById("openShipBtn").addEventListener("click", function () {
-          renderShipList();
-          showView(shipListView);
-        });
         document.getElementById("shipBackBtn").addEventListener("click", function () {
           showView(homeView);
         });
@@ -8946,7 +8934,7 @@
    quay lai app / moi 5 phut, trang tu kiem tra version.json tren
    server — neu server co ban moi hon ban dang chay thi tu load
    lai 1 lan. Dien thoai khong con giu ban cu. */
-window.__BUILD__ = "20261222-1325";
+window.__BUILD__ = "20261222-1328";
 (function () {
   var KEY = "build-reloaded-for";
   function check() {
